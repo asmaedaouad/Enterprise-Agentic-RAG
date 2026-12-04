@@ -1,0 +1,6 @@
+pandas
+openpyxl
+pdfplumber
+pytest
+jupyter
+python-dotenv

@@ -1,0 +1,210 @@
+{
+  "metadata": {
+    "dataset": "AtlasTech Solutions (fictional)",
+    "as_of_date": "2026-12-04",
+    "total_questions": 20,
+    "note": "For unanswerable questions source_documents is empty; a correct response states that the information is not available."
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "category": "simple",
+      "question": "How many days of paid annual leave does a full-time employee receive each year?",
+      "expected_answer": "24 working days per calendar year, plus one extra day for each completed period of 5 years of service.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q02",
+      "category": "simple",
+      "question": "What is the minimum password length at AtlasTech?",
+      "expected_answer": "At least 14 characters. A passphrase is recommended.",
+      "source_documents": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q03",
+      "category": "simple",
+      "question": "What is the maximum hotel rate per night for international business travel?",
+      "expected_answer": "EUR 180 per night. A higher rate needs department director approval before booking, otherwise only the capped amount is reimbursed.",
+      "source_documents": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q04",
+      "category": "simple",
+      "question": "How many days per week can an eligible employee work remotely?",
+      "expected_answer": "Up to 3 days per week. Tuesday is the company-wide office day, and line manager approval is recorded on AtlasHub.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q05",
+      "category": "simple",
+      "question": "Who are the sponsor and the project manager of Atlas Assist?",
+      "expected_answer": "Sponsor: Marc Oduya (Chief Operating Officer). Project manager: Youssef Amrani.",
+      "source_documents": [
+        "01_Company_Profile.pdf",
+        "Meeting_01_Project_Kickoff.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q06",
+      "category": "multi_document",
+      "question": "If Ravi Patel submits a request on 4 December 2026 for 5 consecutive days of leave starting 14 December 2026, does he have enough balance and does he meet the notice period?",
+      "expected_answer": "He has enough balance (15 days remaining) but does not meet the notice period. Requests for more than 2 consecutive days need at least 10 working days' notice, and there are only about 5 working days between 4 and 14 December.",
+      "source_documents": [
+        "employees.xlsx",
+        "02_Employee_Handbook.pdf",
+        "03_HR_Procedures.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q07",
+      "category": "multi_document",
+      "question": "Was change request CR-014-02 approved by the right people?",
+      "expected_answer": "Yes. The budget increase of EUR 8,000 on EUR 185,000 is 4.3% (not above 5%) and the slip is 2 weeks (not above 2 weeks), so Project Manager and PMO Director approval applies. Youssef Amrani and Sofia Lindqvist approved it, and Finance confirmed funds.",
+      "source_documents": [
+        "Meeting_02_Project_Review.pdf",
+        "06_Project_Management_Guide.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q08",
+      "category": "multi_document",
+      "question": "Did the response to incident INC-2026-0412 meet the IT Security Policy's time targets?",
+      "expected_answer": "Yes for the formal targets: reported 2 minutes after the employee noticed the rule (limit 1 hour from discovery), first response 14 minutes after the report (SEV2 target 30 minutes), and review held 2 days later (limit 5 working days). However, the unexpected MFA prompt at 09:05 should itself have been reported and was not reported until 10:20.",
+      "source_documents": [
+        "Meeting_03_IT_Incident.pdf",
+        "04_IT_Security_Policy.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q09",
+      "category": "multi_document",
+      "question": "Why is the Client Portal Renewal project Red, and who must approve a change to its dates and budget?",
+      "expected_answer": "Its forecast end (9 April 2027) is 42 days after the baseline end (26 February 2027), about 11.6% of the baseline duration, which is above the 10% Red threshold. Forecast cost is about 6.9% over budget. Because the budget increase is above 5% and the slip is above 2 weeks, the Steering Committee must approve, and Finance must confirm funds. Red status also requires escalation within 2 working days.",
+      "source_documents": [
+        "projects.xlsx",
+        "06_Project_Management_Guide.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q10",
+      "category": "multi_document",
+      "question": "Based on the November project review and the current task list, is Atlas Assist ready to start its pilot?",
+      "expected_answer": "Not yet demonstrated. At the 17 November review accuracy was 78% (minimum 85%), citations 86% (minimum 90%) and permission tests 46 of 48 (minimum 100%). The permission test rerun (A-15) is still in progress and the evaluation rerun (A-19) has not started; it is due 8 January 2027. The pilot is forecast for 25 January 2027 and will not start unless all minimums are met.",
+      "source_documents": [
+        "Meeting_02_Project_Review.pdf",
+        "06_Project_Management_Guide.pdf",
+        "tasks.xlsx"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q11",
+      "category": "extraction_analysis",
+      "question": "As of 4 December 2026, which corrective actions from the phishing incident are not yet done?",
+      "expected_answer": "IA-03 (unusual sign-in alert, In Progress), IA-04 (security keys for Finance, In Progress), IA-05 (phishing training, Not Started) and IA-07 (look-alike domain filtering, Not Started). IA-01, IA-02 and IA-06 are Done. The 25 November minutes show an older status and should not override the task list.",
+      "source_documents": [
+        "tasks.xlsx",
+        "Meeting_03_IT_Incident.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q12",
+      "category": "extraction_analysis",
+      "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+      "expected_answer": "EUR 561,500 in total (booked to 30 November 2026). Client Portal Renewal has spent the most, at EUR 251,000.",
+      "source_documents": [
+        "projects.xlsx"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q13",
+      "category": "extraction_analysis",
+      "question": "Which tasks are overdue, and which completed tasks were finished late?",
+      "expected_answer": "Overdue: TSK-014 (Draft welcome and security briefing content). Completed late: TSK-003 (Approve portal user experience design), TSK-004 (Build customer account module), TSK-020 (Prepare document inventory with owners and versions), TSK-025 (Build search prototype).",
+      "source_documents": [
+        "tasks.xlsx"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q14",
+      "category": "extraction_analysis",
+      "question": "In the phishing incident, how long passed between the credentials being submitted and the account being disabled?",
+      "expected_answer": "1 hour 36 minutes: credentials were submitted at 09:05 and the account was disabled at 10:41 on 23 November 2026.",
+      "source_documents": [
+        "Meeting_03_IT_Incident.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q15",
+      "category": "extraction_analysis",
+      "question": "What share of the original Atlas Assist budget was contingency, and how does the EUR 8,000 increase compare with it?",
+      "expected_answer": "Contingency was EUR 16,000 of EUR 185,000, about 8.6%. The EUR 8,000 increase equals half of the contingency amount. The documents do not say that contingency was used to fund it; the approved budget was raised to EUR 193,000.",
+      "source_documents": [
+        "Meeting_01_Project_Kickoff.pdf",
+        "Meeting_02_Project_Review.pdf"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "Q16",
+      "category": "unanswerable",
+      "question": "What percentage of salary does AtlasTech contribute to employee pensions?",
+      "expected_answer": "The dataset does not contain this information. No pension scheme or contribution rate is described. The assistant should say so and may suggest contacting HR.",
+      "source_documents": [],
+      "answerable": false
+    },
+    {
+      "id": "Q17",
+      "category": "unanswerable",
+      "question": "Which large language model does Atlas Assist use?",
+      "expected_answer": "The dataset does not contain this information. The documents describe the multi-agent RAG design and a model usage budget but name no model or provider.",
+      "source_documents": [],
+      "answerable": false
+    },
+    {
+      "id": "Q18",
+      "category": "unanswerable",
+      "question": "What is the name of the employee who entered their password on the phishing page?",
+      "expected_answer": "The dataset does not contain this information. The incident review deliberately does not name the employee (blameless review). The assistant should not guess or infer a name.",
+      "source_documents": [],
+      "answerable": false
+    },
+    {
+      "id": "Q19",
+      "category": "unanswerable",
+      "question": "What is AtlasTech's revenue target for 2027?",
+      "expected_answer": "The dataset does not contain this information. Only 2025 revenue (EUR 14.2 million) and the 2026 target (EUR 16.5 million) are given; the 2027 goal concerns the managed services share, not total revenue.",
+      "source_documents": [],
+      "answerable": false
+    },
+    {
+      "id": "Q20",
+      "category": "unanswerable",
+      "question": "Does AtlasTech reimburse employees for parking at the head office?",
+      "expected_answer": "The dataset does not contain this information. No rule on office parking is given. The assistant should not apply the travel or public transport rules as if they answered it.",
+      "source_documents": [],
+      "answerable": false
+    }
+  ]
+}

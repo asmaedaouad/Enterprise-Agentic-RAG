@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: atlastech_postgres
+    environment:
+      POSTGRES_USER: atlastech
+      POSTGRES_PASSWORD: atlastech
+      POSTGRES_DB: atlastech
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

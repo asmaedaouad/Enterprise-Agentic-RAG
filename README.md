@@ -1,94 +1,83 @@
-# AtlasTech Enterprise Agentic RAG
+# AtlasTech Enterprise Agentic RAG : Phase 1, gestion documentaire
 
-**Multi-Agent Assistant for Internal Business Tasks** : projet académique.
+Cette phase permet d'envoyer des documents à l'application, de les valider, de les classer et de les enregistrer
+(fichier dans `storage/`, informations dans PostgreSQL). Rien d'autre n'est développé pour l'instant.
 
-## Objectif
-Construire un assistant interne qui répond aux questions des employés (RH, IT, Finance, Gestion de projet) à partir des documents de l'entreprise, en **citant ses sources**. À terme : un agent coordinateur qui envoie chaque question à des agents spécialisés. Toute action qui modifie une donnée doit être validée par un humain.
+## Installation
 
-AtlasTech Solutions est une **entreprise fictive** de services numériques (165 employés). Toutes les données sont inventées. Les documents sont en anglais.
+Prérequis : **Miniconda** (https://docs.anaconda.com/miniconda/install/) et **Docker Desktop**.
+Sous Windows, utiliser **Miniconda Prompt** (ou Anaconda Prompt) si `conda` n'est pas reconnu dans PowerShell.
 
-## Les données
-### Documents PDF (`data/documents/`)
-| Dossier | Fichier | Contenu |
+```
+conda create -n atlastech python=3.11 -y
+conda activate atlastech
+python -m pip install -r requirements.txt
+```
+
+Le fichier `.env` est déjà configuré (`DATABASE_URL`, port 5433). Il n'y a rien à copier.
+
+## Lancer
+
+```
+docker compose up -d                                   # PostgreSQL (port 5433)
+python -m uvicorn src.main:app --reload                # API : http://127.0.0.1:8000/docs
+python -m scripts.import_existing                      # optionnel : importe data/documents/
+```
+La table `documents` est créée automatiquement au démarrage de l'API.
+
+## Tester dans Postman
+
+| Action | Requête |
+|---|---|
+| Envoyer un document | `POST http://127.0.0.1:8000/documents/upload` : Body > form-data, clé `file` (type File) |
+| Lister | `GET /documents` (filtres : `?category=HR`, `?status=stored`) |
+| Voir un document | `GET /documents/{document_id}` |
+| Corriger la classification | `PATCH /documents/{document_id}` : Body > raw > JSON, ex. `{"category": "Finance", "version": "2.0"}` |
+| Supprimer | `DELETE /documents/{document_id}` |
+
+Codes de réponse : 201 ajouté, 400 fichier vide, 409 doublon, 413 trop gros, 415 format refusé, 422 fichier corrompu.
+
+Voir les données dans PostgreSQL :
+```
+docker exec -it atlastech_postgres psql -U atlastech -d atlastech -c "SELECT original_filename, title, category, version, status FROM documents;"
+```
+
+Tests automatiques (sans Docker) :
+```
+python -m pytest tests/test_document_management.py tests/test_upload_api.py -v
+```
+
+## Ce qui a été fait, et comment
+
+Pour chaque fichier envoyé, `src/document_management/upload.py` exécute ces 9 étapes dans l'ordre :
+
+| # | Étape | Comment (fichier) |
 |---|---|---|
-| company | 01_Company_Profile | Entreprise, services, organisation, contacts |
-| hr | 02_Employee_Handbook | Règles : congés, télétravail, avantages, discipline |
-| hr | 03_HR_Procedures | Démarches : recrutement, intégration, demandes de congé |
-| it | 04_IT_Security_Policy | Mots de passe, accès, incidents, sauvegardes |
-| finance | 05_Finance_Expense_Policy | Approbations, voyages, notes de frais, achats |
-| projects | 06_Project_Management_Guide | Cycle de projet, risques, changements, statut Red/Amber/Green |
-| meetings | Meeting_01_Project_Kickoff | Lancement d'Atlas Assist (15/09/2026) |
-| meetings | Meeting_02_Project_Review | Revue : retard et demande de changement (17/11/2026) |
-| meetings | Meeting_03_IT_Incident | Revue d'un incident de phishing (25/11/2026) |
+| 1 | Upload | `POST /documents/upload` reçoit le fichier (`src/main.py`) |
+| 2 | Validation | Format accepté (PDF, DOCX, TXT, XLSX, CSV), 20 Mo maximum, fichier non vide, fichier qui s'ouvre vraiment (`validation.py`) |
+| 3 | Doublons | Calcul du SHA-256 ; si le hash existe déjà en base, refus avec 409 (`metadata.py`, `db.py`) |
+| 4 | Identifiant | UUID généré automatiquement (`metadata.py`) |
+| 5 | Métadonnées | Titre (propriétés du fichier, sinon nom), version ("Version 4.0"), date ("Effective 1 January 2026"), type (Handbook, Policy...) (`metadata.py`) |
+| 6 | Classification | Préfixe du nom (`HR_`, `IT_`, `FIN_`, `PROJ_`, `GEN_`), sinon analyse du contenu par mots-clés, sinon `General`. Correction manuelle avec `PATCH` (`categorization.py`) |
+| 7 | Stockage | Original enregistré sous `storage/documents/originals/<uuid>.<ext>` |
+| 8 | PostgreSQL | Métadonnées enregistrées dans la table `documents` avec `status = stored` (`db.py`, `database/init.sql`) |
+| 9 | Prêt | `stored` = document validé, prêt pour l'étape suivante |
 
-### Données structurées (`data/structured_data/`)
-| Fichier | Lignes | ID | Liens |
-|---|---|---|---|
-| employees.xlsx | 20 (échantillon) | `ATS-001` | `Manager ID` vers un employé |
-| projects.xlsx | 8 | `PRJ-2026-014` | `Sponsor ID`, `Project Manager ID` vers un employé |
-| tasks.xlsx | 40 | `TSK-001` | `Project ID` vers un projet, `Assignee ID` vers un employé |
+Le dossier `originals/` sépare les fichiers d'origine, jamais modifiés, de ce qui sera produit plus tard à partir d'eux.
+Le nom technique du fichier est son UUID : deux fichiers avec le même nom ne se mélangent jamais.
 
-La feuille `Notes` de chaque fichier explique les calculs. Statuts des tâches : `Not Started`, `In Progress`, `Blocked`, `Done`.
+Catégories : HR, IT, Finance, Projects, General. Statuts prévus : `stored`, `processing`, `indexed`, `failed`.
 
-### Évaluation (`data/evaluation/questions_answers.json`)
-20 questions : 5 simples, 5 multi-documents, 5 d'extraction/analyse, 5 sans réponse. **Ne jamais indexer ce dossier.**
+## Structure
 
-## À savoir
-- Date de référence : **4 décembre 2026**.
-- « RAG » a deux sens : *Retrieval-Augmented Generation* et le statut *Red/Amber/Green*.
-- Les comptes rendus montrent le statut à la date de la réunion ; `tasks.xlsx` est plus récent.
-- Atlas Assist : budget initial 185 000 EUR, révisé 193 000 EUR.
-- Les numéros de décisions et d'actions ne sont pas continus (par exemple A-06 puis A-14) : les réunions intermédiaires ne sont pas dans le dataset.
-- `employees.xlsx` contient des données personnelles : il n'est pas indexé tant qu'il n'y a pas de contrôle d'accès.
-
-## Structure du projet
 ```
-data/                      documents, données structurées, évaluation
-notebooks/01_simple_rag.ipynb   vide, à remplir
-src/document_processing/   vide : lecture et chunking
-src/embeddings/            vide : vectorisation
-src/retrieval/             vide : recherche
-src/generation/            vide : prompt et LLM
-database/init.sql          vide : schéma SQL
-tests/                     vérification du dataset
-.env                       configuration (ne pas partager)
-requirements.txt           dépendances
+data/                       documents d'exemple (import optionnel), données structurées, évaluation
+database/init.sql           table documents
+scripts/import_existing.py  importe data/documents/ dans l'application
+src/main.py                 API (routes)
+src/config.py               configuration
+src/document_management/    validation, métadonnées, catégorisation, upload, base de données
+storage/documents/          fichiers stockés (originals/ créé automatiquement)
+tests/                      tests de cette phase et vérification du dataset
+docker-compose.yml          PostgreSQL
 ```
-
-## Installation et tests
-Il faut Python 3.10 ou plus récent. Ouvrir un terminal **dans le dossier du projet**.
-
-Windows (PowerShell) :
-```
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m pytest -v
-```
-macOS / Linux :
-```
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pytest -v
-```
-Résultat attendu : tous les tests sont `PASSED`.
-
-Un seul fichier ou un seul test (remplacer `python` par le chemin ci-dessus) :
-```
-python -m pytest tests/test_structured_data.py -v
-python -m pytest -k meeting -v
-```
-Notebook :
-```
-.venv\Scripts\python -m jupyter notebook notebooks/01_simple_rag.ipynb     (Windows)
-.venv/bin/python -m jupyter notebook notebooks/01_simple_rag.ipynb         (macOS / Linux)
-```
-
-## Étapes
-- [x] 1. Dataset préparé et vérifié
-- [ ] 2. Lire les PDF et les Excel
-- [ ] 3. Découper en chunks
-- [ ] 4. Créer les embeddings
-- [ ] 5. Rechercher les passages
-- [ ] 6. Générer une réponse avec un LLM et citer les sources
-- [ ] 7. Évaluer avec les 20 questions
-- [ ] 8. Ajouter les agents et le contrôle d'accès

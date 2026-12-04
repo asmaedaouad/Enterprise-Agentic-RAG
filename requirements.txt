@@ -2,5 +2,10 @@ pandas
 openpyxl
 pdfplumber
 pytest
-jupyter
 python-dotenv
+fastapi
+uvicorn[standard]
+python-multipart
+psycopg[binary]
+python-docx
+httpx

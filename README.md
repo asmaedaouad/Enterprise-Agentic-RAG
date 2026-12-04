@@ -41,19 +41,7 @@ La feuille `Notes` de chaque fichier explique les calculs. Statuts des tâches :
 - Les numéros de décisions et d'actions ne sont pas continus (par exemple A-06 puis A-14) : les réunions intermédiaires ne sont pas dans le dataset.
 - `employees.xlsx` contient des données personnelles : il n'est pas indexé tant qu'il n'y a pas de contrôle d'accès.
 
-## Structure du projet
-```
-data/                      documents, données structurées, évaluation
-notebooks/01_simple_rag.ipynb   vide, à remplir
-src/document_processing/   vide : lecture et chunking
-src/embeddings/            vide : vectorisation
-src/retrieval/             vide : recherche
-src/generation/            vide : prompt et LLM
-database/init.sql          vide : schéma SQL
-tests/                     vérification du dataset
-.env                       configuration (ne pas partager)
-requirements.txt           dépendances
-```
+
 
 ## Installation et tests
 Il faut Python 3.10 ou plus récent. Ouvrir un terminal **dans le dossier du projet**.

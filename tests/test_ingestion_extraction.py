@@ -35,3 +35,12 @@ def test_nettoyage_ne_modifie_pas_les_pages_d_origine():
 
 def test_clean_text_puces_et_espaces():
     assert clean_text("(cid:127) texte   avec\u00a0espaces ") == "• texte avec espaces"
+
+
+def test_ligne_du_corps_identique_a_un_en_tete_est_conservee():
+    from src.ingestion.extraction import Line, Page
+    pages = [Page(n, [Line(t, n) for t in ("EN-TETE", "a", "b", "c", "d", "e", "PIED")]) for n in (1, 2, 3)]
+    pages[0].lines[3] = Line("EN-TETE", 1)         # même texte qu'un en-tête, mais au milieu de la page
+    textes = [[l.text for l in p.lines] for p in clean_pages(pages)]
+    assert "EN-TETE" in textes[0]                  # conservé : ce n'est pas un vrai en-tête
+    assert "EN-TETE" not in textes[1] and "PIED" not in textes[1]

@@ -42,8 +42,10 @@ def clean_pages(pages: list[Page]) -> list[Page]:
     cleaned: list[Page] = []
     for page in pages:
         new = Page(number=page.number)
-        for line in page.lines:
-            edge = line in page.lines[:EDGE_LINES] or line in page.lines[-EDGE_LINES:]
+        last = len(page.lines) - 1
+        for position, line in enumerate(page.lines):
+            # position (et non égalité de texte) : une ligne du corps identique à un en-tête est conservée
+            edge = position < EDGE_LINES or position > last - EDGE_LINES
             if edge and _signature(line.text) in repeated:
                 continue
             text = clean_text(line.text)

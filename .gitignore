@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 storage/documents/*
 !storage/documents/.gitkeep
+storage/chroma*/

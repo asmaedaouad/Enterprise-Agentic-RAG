@@ -29,6 +29,22 @@ class Chunk:
     chunk_index: int
     text: str
     n_tokens: int
+    source_type: str = "pdf"       # "pdf" : page_start/page_end = pages ; "xlsx" : = numéro de feuille
+
+    @property
+    def citation(self) -> str:
+        """Source à afficher avec une réponse, ex. « Employee Handbook, p. 3, 11. Annual leave »."""
+        if self.source_type == "xlsx":
+            return f"{self.title}, feuille {self.section}"
+        pages = (f"p. {self.page_start}" if self.page_start == self.page_end
+                 else f"p. {self.page_start}-{self.page_end}")
+        return f"{self.title}, {pages}, {self.section}"
+
+    @property
+    def embedding_text(self) -> str:
+        """Texte envoyé au modèle d'embeddings : le nom du document aide à retrouver
+        les questions qui le citent (« selon le manuel de l'employé... »). Le texte stocké reste inchangé."""
+        return f"{self.title}\n{self.text}"
 
 
 def _sections(pages: list[Page]) -> list[tuple[str, list[Line]]]:
@@ -52,6 +68,7 @@ def _split_section(lines: list[Line], size: int, overlap: int) -> list[list[Line
     groups: list[list[Line]] = []
     current: list[Line] = []
     tokens = 0
+    fresh = 0                      # lignes de `current` qui ne sont PAS reprises du segment précédent
     for line in lines:
         n = count_tokens(line.text)
         if current and tokens + n > size:
@@ -63,16 +80,18 @@ def _split_section(lines: list[Line], size: int, overlap: int) -> list[list[Line
                     break
                 tail.insert(0, prev)
                 tail_tokens += count_tokens(prev.text)
-            current, tokens = tail, tail_tokens
+            current, tokens, fresh = tail, tail_tokens, 0
         current.append(line)
         tokens += n
-    if current and (not groups or any(l not in groups[-1] for l in current)):
+        fresh += 1
+    if fresh:                      # un reste composé uniquement du chevauchement n'est pas un nouveau segment
         groups.append(current)
     return groups
 
 
 def chunk_pages(pages: list[Page], document_id: str, title: str,
-                size: int = CHUNK_TOKENS, overlap_ratio: float = OVERLAP_RATIO) -> list[Chunk]:
+                size: int = CHUNK_TOKENS, overlap_ratio: float = OVERLAP_RATIO,
+                source_type: str = "pdf") -> list[Chunk]:
     """Découpe un document nettoyé en segments."""
     size = min(size, MAX_TOKENS)
     overlap = int(size * overlap_ratio)
@@ -85,5 +104,6 @@ def chunk_pages(pages: list[Page], document_id: str, title: str,
                 chunk_id=f"{document_id}_{index:04d}", document_id=document_id, title=title,
                 section=section, page_start=min(l.page for l in group),
                 page_end=max(l.page for l in group), chunk_index=index,
-                text=text, n_tokens=count_tokens(text)))
+                text=text, n_tokens=count_tokens(text), source_type=source_type))
     return chunks
+

@@ -81,3 +81,153 @@ storage/documents/          fichiers stockés (originals/ créé automatiquement
 tests/                      tests de cette phase et vérification du dataset
 docker-compose.yml          PostgreSQL
 ```
+
+---
+
+---
+
+# Phase 2 : préparation des documents pour le RAG
+
+Cette phase transforme les documents enregistrés en phase 1 (**PDF et Excel**) en **segments vectorisés**, prêts à être
+indexés puis recherchés. Étapes développées : extraction, nettoyage, découpage, embeddings. Le stockage des vecteurs
+(index) et la recherche ne sont pas encore développés.
+
+```
+PDF   -> extraction page par page -> nettoyage -> découpage -> embeddings
+Excel -> une phrase par ligne     ----------------^ (mêmes étapes)
+```
+
+## Installation (en plus de la phase 1)
+
+Prérequis : **Ollama** (https://ollama.com). Puis :
+
+```
+ollama pull bge-m3                            # modèle d'embeddings (environ 1,2 Go, une seule fois)
+conda activate atlastech
+python -m pip install -r requirements.txt
+```
+
+Réglages optionnels dans `.env` : `EMBEDDING_BACKEND` (`ollama` par défaut), `OLLAMA_URL`, `OLLAMA_EMBED_MODEL`.
+
+## Ce qui a été fait, et comment (`src/ingestion/`)
+
+| # | Étape | Comment (fichier) |
+|---|---|---|
+| 1 | Extraction PDF | Texte de chaque page avec son numéro ; un titre est repéré quand la police est grasse et plus grande que le texte (niveau 1 : titre du document, niveau 2 : section) (`extraction.py`) |
+| 1b | Extraction Excel | Une feuille = une « page » ; chaque ligne du tableau devient une phrase autonome `[Feuille] Colonne: valeur; ...` ; la feuille « Notes » donne des lignes `clé: valeur` (`extraction_excel.py`) |
+| 2 | Nettoyage (PDF) | Suppression des en-têtes et pieds de page répétés (détectés par position), puces `(cid:127)` remplacées, espaces normalisés (`cleaning.py`) |
+| 3 | Découpage | Segments de 400 tokens environ (500 au maximum), 15 % de chevauchement, coupés aux limites de sections. Excel : 250 tokens, sans chevauchement. Chaque segment garde document, titre, section, pages, type de source (`chunking.py`) |
+| 3b | Point d'entrée | `build_chunks(chemin, document_id, titre)` choisit l'extracteur selon l'extension (`loader.py`) |
+| 4 | Embeddings | Modèle `bge-m3` servi par Ollama, vecteurs de **1024** nombres normalisés (`embeddings.py`) |
+
+Chaque segment fournit :
+- `citation` : la source à afficher avec une réponse, par exemple `Employee Handbook, p. 3, 11. Annual leave`, ou `projects, feuille Projects` pour un Excel ;
+- `embedding_text` : le texte envoyé au modèle (titre du document + texte), pour retrouver les questions qui citent le document. Le texte stocké reste inchangé.
+
+### Pourquoi ces choix
+
+- **Page et section conservées** : la réponse finale doit citer sa source.
+- **Nettoyage des en-têtes et pieds de page** : répétés sur chaque page, ils pollueraient la recherche.
+- **Découpage par sections** : un segment ne mélange jamais deux sujets. Les sections de ces PDF étant courtes, beaucoup de segments font moins de 300 tokens : c'est voulu, pour des citations précises.
+- **Chevauchement de 15 %** (PDF) : une idée coupée entre deux segments reste compréhensible.
+- **Excel en phrases autonomes** : chaque ligne porte ses noms de colonnes, donc un segment se comprend seul.
+- **Ollama et `bge-m3`** : multilingue (documents en anglais, questions possibles en français), local, sans clé d'API et sans envoyer les documents à un service externe. Sur ce poste Windows, la stratégie de contrôle d'application bloquait les bibliothèques compilées de `sentence-transformers` (`regex`, `scikit-learn`) ; Ollama est une application à part, donc le problème ne se pose pas. `sentence-transformers` reste disponible avec `EMBEDDING_BACKEND=sentence-transformers`.
+- **Le même modèle pour les segments et les questions** : deux modèles donnent des vecteurs incomparables, sans erreur visible. En changeant de modèle, supprimer l'index (`storage/chroma/`) et tout réindexer.
+
+## Utilisation
+
+```python
+from src.ingestion.loader import build_chunks
+from src.ingestion.embeddings import embed_chunks, get_embedder
+
+chunks = build_chunks("data/documents/hr/02_Employee_Handbook.pdf", document_id="test", title="Employee Handbook")
+vecteurs = embed_chunks(chunks)                                  # un vecteur par segment
+question = get_embedder().embed_query("How many days of annual leave do I get?")
+print(chunks[0].citation)
+```
+
+## Tester
+
+Tests automatiques (sans Docker, sans Ollama : les appels sont simulés) :
+```
+python -m pytest tests/test_ingestion_extraction.py tests/test_ingestion_chunking.py tests/test_ingestion_excel.py tests/test_ingestion_embeddings.py -v
+```
+
+Voir les segments tels qu'ils seront indexés :
+```
+python -c "from src.ingestion.loader import build_chunks; [print(c.citation, '|', c.n_tokens, 'tokens') for c in build_chunks('data/documents/hr/02_Employee_Handbook.pdf', 'test', 'Employee Handbook')[:8]]"
+```
+
+Tester les embeddings (Ollama lancé et `bge-m3` installé) :
+```
+python -c "from src.ingestion.embeddings import get_embedder; e=get_embedder(); v=e.embed_passages(['Full-time employees receive 24 working days of paid annual leave per year.','Passwords must be at least 14 characters long.']); q=e.embed_query('How many vacation days do I get?'); print(len(v[0]), [round(sum(a*b for a,b in zip(q,x)),2) for x in v])"
+```
+
+Résultat obtenu : `1024 [0.62, 0.49]`. Test sur trois questions et trois phrases (la bonne phrase est toujours en tête) :
+
+| Question | Phrase retrouvée | Score (suivant) |
+|---|---|---|
+| How many vacation days do I get? | congés annuels (24 working days) | 0.62 (0.53) |
+| Combien de jours de congés ai-je ? | congés annuels (24 working days) | 0.60 (0.51) |
+| How long must my password be? | mots de passe (14 characters) | 0.81 (0.52) |
+
+La question en français retrouve la phrase en anglais : le modèle est bien multilingue. Les scores de `bge-m3` sont resserrés (une phrase sans rapport atteint 0.44 à 0.53) : seul le **classement** est interprétable. Un seuil de refus (« je ne sais pas ») devra être calibré sur `data/evaluation/questions_answers.json`. Ce test ne porte que sur trois phrases : la qualité sur l'ensemble des documents sera validée avec l'index.
+
+## Limites connues
+
+- **Formats : PDF et Excel (.xlsx) seulement.** DOCX, TXT et CSV, acceptés à l'upload en phase 1, ne sont pas indexés (erreur explicite) : le corpus ne contient que des PDF et des Excel.
+- **Excel** : la recherche retrouve une information précise, mais ne sait pas **calculer** (totaux, tâches en retard, classements). Ces questions (6 sur 20 dans le jeu d'évaluation) seront traitées par un outil `pandas` dédié, utilisé par un agent.
+- Les **tableaux** des PDF sont lus comme du texte, ligne par ligne. Piste : `pdfplumber.extract_tables()`.
+- Les PDF **scannés** (sans texte) ne sont pas pris en charge. Piste : OCR (Tesseract), non nécessaire pour le corpus actuel.
+- Les vecteurs ne sont pas encore stockés : l'index vectoriel est l'étape suivante.
+- Le premier appel à Ollama est plus lent (chargement du modèle en mémoire).
+
+## Structure ajoutée
+
+```
+src/ingestion/extraction.py        lecture des PDF page par page, repérage des titres
+src/ingestion/extraction_excel.py  lecture des Excel (une phrase par ligne)
+src/ingestion/cleaning.py          suppression des en-têtes, pieds de page et caractères parasites
+src/ingestion/chunking.py          découpage en segments avec métadonnées, citation, embedding_text
+src/ingestion/loader.py            fichier -> segments, selon le format
+src/ingestion/embeddings.py        textes -> vecteurs (Ollama ou sentence-transformers)
+tests/test_ingestion_*.py          tests de la phase 2
+```
+## Index vectoriel (Chroma)
+
+Les segments vectorisés sont rangés dans un **index Chroma** local (`storage/chroma/`, non versionné). Pour chaque segment,
+Chroma conserve le **vecteur** (pour chercher), le **texte** (pour le donner au LLM) et les **métadonnées** : document,
+titre, section, pages (ou numéro de feuille), catégorie, type de source et `citation`.
+
+| Élément | Choix | Pourquoi |
+|---|---|---|
+| Base vectorielle | Chroma (`PersistentClient`) | Locale, sans serveur, les données restent sur le disque entre deux lancements |
+| Similarité | Cosinus | Adaptée aux vecteurs normalisés ; score proche de 1 = sens proche |
+| Écriture | `upsert` | Relancer l'indexation ne crée pas de doublons |
+| Suppression | `delete_document(document_id)` | Avant une réindexation ou à la suppression d'un document, pour ne pas garder d'anciens segments |
+| Filtres | par `category` et par `document_id` | Restreindre la recherche (ex. questions RH) |
+| Sécurité du modèle | `embedding_model` enregistré dans chaque segment | L'index refuse de mélanger deux modèles (`IndexMismatchError`) : les vecteurs ne seraient pas comparables |
+
+```python
+from src.ingestion.indexing import VectorStore
+from src.ingestion.loader import build_chunks
+
+store = VectorStore()
+store.add_chunks(build_chunks("data/documents/hr/02_Employee_Handbook.pdf", "handbook", "Employee Handbook"), category="HR")
+for hit in store.search("How many days of annual leave do I get?", k=3, category="HR"):
+    print(hit["score"], hit["citation"])
+```
+
+### Installation et test
+
+```
+python -m pip install -r requirements.txt          # ajoute chromadb
+python -m pytest tests/test_ingestion_indexing.py -v
+python -m scripts.demo_index                       # Ollama lancé : indexe les 12 documents et pose 4 questions
+python -m scripts.demo_index "ta question"
+```
+
+Le script de démonstration écrit dans `storage/chroma_demo/` (index séparé, non versionné) et affiche pour chaque question
+les 3 meilleurs segments avec leur score et leur citation.
+
+Changer de modèle d'embeddings impose de supprimer le dossier de l'index et de tout réindexer.

@@ -27,3 +27,8 @@ CHROMA_DIR = Path(os.getenv("CHROMA_DIR") or BASE_DIR / "storage" / "chroma")
 CHROMA_COLLECTION = "atlastech_chunks"
 # --- Phase 3 : indexation automatique après l'upload (mettre AUTO_INDEX=false pour désactiver) ---
 AUTO_INDEX = (os.getenv("AUTO_INDEX") or "true").lower() not in ("0", "false", "no")
+# --- Partie online, étape 2 : génération (modèle de langage local servi par Ollama) ---
+OLLAMA_LLM_MODEL = os.getenv("OLLAMA_LLM_MODEL") or "mistral:7b"      # mistral-nemo : meilleur mais 7 Go, trop juste en 16 Go de RAM
+LLM_NUM_CTX = int(os.getenv("LLM_NUM_CTX") or 4096)                    # fenêtre du modèle : consignes + 8 passages (~1 000 à 2 500 tokens) + réponse
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS") or 600)               # longueur maximale de la réponse
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT") or 900)                   # secondes : sur CPU, une réponse peut prendre plusieurs minutes

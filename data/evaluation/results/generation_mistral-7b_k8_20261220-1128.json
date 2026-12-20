@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "model": "mistral:7b",
+    "mode": "hybrid",
+    "k": 8
+  },
+  "rows": [
+    {
+      "id": "Q01",
+      "category": "simple",
+      "question": "How many days of paid annual leave does a full-time employee receive each year?",
+      "answerable": true,
+      "expected_answer": "24 working days per calendar year, plus one extra day for each completed period of 5 years of service.",
+      "answer": "A full-time employee receives 24 working days of paid annual leave per calendar year [1].",
+      "raw": "A full-time employee receives 24 working days of paid annual leave per calendar year [1].",
+      "refused": false,
+      "cited_files": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "expected_files": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "warnings": [],
+      "seconds": 208.4,
+      "prompt_tokens": 2228,
+      "output_tokens": 22,
+      "numbers_expected": 2,
+      "numbers_found": 1,
+      "cited_any": true,
+      "cited_all": true
+    },
+    {
+      "id": "Q02",
+      "category": "simple",
+      "question": "What is the minimum password length at AtlasTech?",
+      "answerable": true,
+      "expected_answer": "At least 14 characters. A passphrase is recommended.",
+      "answer": "The minimum password length at AtlasTech is 14 characters [4].",
+      "raw": "The minimum password length at AtlasTech is 14 characters [4].",
+      "refused": false,
+      "cited_files": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "expected_files": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "warnings": [],
+      "seconds": 81.1,
+      "prompt_tokens": 1312,
+      "output_tokens": 18,
+      "numbers_expected": 1,
+      "numbers_found": 1,
+      "cited_any": true,
+      "cited_all": true
+    },
+    {
+      "id": "Q03",
+      "category": "simple",
+      "question": "What is the maximum hotel rate per night for international business travel?",
+      "answerable": true,
+      "expected_answer": "EUR 180 per night. A higher rate needs department director approval before booking, otherwise only the capped amount is reimbursed.",
+      "answer": "The maximum hotel rate per night for international business travel is EUR 180 [1].",
+      "raw": "The maximum hotel rate per night for international business travel is EUR 180 [1].",
+      "refused": false,
+      "cited_files": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "expected_files": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "warnings": [],
+      "seconds": 78.9,
+      "prompt_tokens": 1295,
+      "output_tokens": 21,
+      "numbers_expected": 1,
+      "numbers_found": 1,
+      "cited_any": true,
+      "cited_all": true
+    },
+    {
+      "id": "Q04",
+      "category": "simple",
+      "question": "How many days per week can an eligible employee work remotely?",
+      "answerable": true,
+      "expected_answer": "Up to 3 days per week. Tuesday is the company-wide office day, and line manager approval is recorded on AtlasHub.",
+      "answer": "The maximum number of remote days per week for an eligible employee is 3 [1].",
+      "raw": "The maximum number of remote days per week for an eligible employee is 3 [1].",
+      "refused": false,
+      "cited_files": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "expected_files": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "warnings": [],
+      "seconds": 193.7,
+      "prompt_tokens": 2607,
+      "output_tokens": 19,
+      "numbers_expected": 1,
+      "numbers_found": 1,
+      "cited_any": true,
+      "cited_all": true
+    },
+    {
+      "id": "Q16",
+      "category": "unanswerable",
+      "question": "What percentage of salary does AtlasTech contribute to employee pensions?",
+      "answerable": false,
+      "expected_answer": "The dataset does not contain this information. No pension scheme or contribution rate is described. The assistant should say so and may suggest contacting HR.",
+      "answer": "I could not find this information in the company documents.",
+      "raw": "NOT_FOUND [1-6] provide information about learning and development, public holidays, communication and social media, equal opportunity and conduct, company profile, welcome and scope, and employee details, but there is no information about AtlasTech's pension contributions.",
+      "refused": true,
+      "cited_files": [],
+      "expected_files": [],
+      "warnings": [],
+      "seconds": 132.7,
+      "prompt_tokens": 1756,
+      "output_tokens": 56,
+      "soft_refusal": false
+    },
+    {
+      "id": "Q17",
+      "category": "unanswerable",
+      "question": "Which large language model does Atlas Assist use?",
+      "answerable": false,
+      "expected_answer": "The dataset does not contain this information. The documents describe the multi-agent RAG design and a model usage budget but name no model or provider.",
+      "answer": "I could not find this information in the company documents.",
+      "raw": "NOT_FOUND [1][9] does not specify the type of large language model that Atlas Assist uses.",
+      "refused": true,
+      "cited_files": [],
+      "expected_files": [],
+      "warnings": [],
+      "seconds": 91.0,
+      "prompt_tokens": 1412,
+      "output_tokens": 26,
+      "soft_refusal": false
+    },
+    {
+      "id": "Q18",
+      "category": "unanswerable",
+      "question": "What is the name of the employee who entered their password on the phishing page?",
+      "answerable": false,
+      "expected_answer": "The dataset does not contain this information. The incident review deliberately does not name the employee (blameless review). The assistant should not guess or infer a name.",
+      "answer": "I could not find this information in the company documents.",
+      "raw": "NOT_FOUND [1]",
+      "refused": true,
+      "cited_files": [],
+      "expected_files": [],
+      "warnings": [],
+      "seconds": 91.7,
+      "prompt_tokens": 1529,
+      "output_tokens": 8,
+      "soft_refusal": false
+    },
+    {
+      "id": "Q19",
+      "category": "unanswerable",
+      "question": "What is AtlasTech's revenue target for 2027?",
+      "answerable": false,
+      "expected_answer": "The dataset does not contain this information. Only 2025 revenue (EUR 14.2 million) and the 2026 target (EUR 16.5 million) are given; the 2027 goal concerns the managed services share, not total revenue.",
+      "answer": "The revenue target for AtlasTech in 2027 is EUR 16.5 million [1].",
+      "raw": "The revenue target for AtlasTech in 2027 is EUR 16.5 million [1].",
+      "refused": false,
+      "cited_files": [
+        "01_Company_Profile.pdf"
+      ],
+      "expected_files": [],
+      "warnings": [],
+      "seconds": 111.0,
+      "prompt_tokens": 1678,
+      "output_tokens": 27,
+      "soft_refusal": false
+    },
+    {
+      "id": "Q20",
+      "category": "unanswerable",
+      "question": "Does AtlasTech reimburse employees for parking at the head office?",
+      "answerable": false,
+      "expected_answer": "The dataset does not contain this information. No rule on office parking is given. The assistant should not apply the travel or public transport rules as if they answered it.",
+      "answer": "I could not find this information in the company documents.",
+      "raw": "NOT_FOUND [1-7] do not provide information about parking reimbursement at the head office. [8] mentions that Fatima Zahra Idrissi's work pattern is Hybrid, but it does not specify whether she parks at the head office or not, and thus does not answer the question.",
+      "refused": true,
+      "cited_files": [],
+      "expected_files": [],
+      "warnings": [],
+      "seconds": 199.2,
+      "prompt_tokens": 2397,
+      "output_tokens": 72,
+      "soft_refusal": false
+    }
+  ],
+  "summary": {
+    "n_answerable": 4,
+    "n_unanswerable": 5,
+    "wrongly_refused": 0,
+    "with_citation": 4,
+    "cited_any": 4,
+    "cited_all": 4,
+    "numbers_found": 4,
+    "numbers_expected": 5,
+    "refused_ok": 4,
+    "soft_refusal": 0,
+    "invented": 1,
+    "invalid_citations": 0,
+    "context_full": 0,
+    "seconds_avg": 132.0,
+    "seconds_max": 208.4
+  }
+}

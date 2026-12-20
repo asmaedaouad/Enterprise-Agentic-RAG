@@ -1,21 +1,31 @@
 """Partie online, étape 1 : retrieval = trouver, pour une question, les passages les plus utiles dans l'index.
 
-Version de départ (référence) : recherche vectorielle simple dans Chroma. Elle sert de BASE DE MESURE :
-scripts/eval_retrieval.py la note sur les 20 questions d'évaluation, puis on l'améliore en vérifiant que la note monte."""
+Valeurs par défaut choisies d'après la mesure : mode hybride, k = 8. Deux modes :
+- "dense"  : recherche par le sens seulement (embedding de la question + similarité cosinus dans Chroma) ;
+- "hybrid" : dense + BM25 (mots exacts), fusionnés par RRF. Meilleur sur les identifiants (CR-014-02, INC-2026-0412).
+scripts/eval_retrieval.py note chaque mode sur les 20 questions d'évaluation : on garde ce qui fait monter la note."""
 from src.ingestion.embeddings import Embedder
 from src.ingestion.indexing import VectorStore
 from src.ingestion.pipeline import get_store
+from src.retrieval.hybrid import hybrid_search
 
-DEFAULT_K = 5
+DEFAULT_K = 8          # mesuré sur les 20 questions : k = 8 trouve plus de documents que k = 5 (voir eval_retrieval --compare)
+DEFAULT_MODE = "hybrid"   # mesuré : meilleur que « dense » sur toutes les mesures
+MODES = ("dense", "hybrid")
 
 
-def retrieve(question: str, k: int = DEFAULT_K, category: str | None = None,
+def retrieve(question: str, k: int = DEFAULT_K, category: str | None = None, mode: str = DEFAULT_MODE,
              store: VectorStore | None = None, embedder: Embedder | None = None) -> list[dict]:
-    """Les k meilleurs segments pour la question, du plus proche au moins proche.
+    """Les k meilleurs segments pour la question, du plus pertinent au moins pertinent.
     Chaque segment : text, score (cosinus, 1 = très proche), citation, document_id, title, section, page_start..."""
     question = (question or "").strip()
     if not question:
         raise ValueError("La question est vide.")
     if k < 1:
         raise ValueError("k doit être au moins 1.")
-    return (store or get_store()).search(question, embedder=embedder, k=k, category=category)
+    if mode not in MODES:
+        raise ValueError(f"mode inconnu « {mode} » : choisir parmi {MODES}.")
+    store = store or get_store()
+    if mode == "hybrid":
+        return hybrid_search(store, question, embedder=embedder, k=k, category=category)
+    return store.search(question, embedder=embedder, k=k, category=category)

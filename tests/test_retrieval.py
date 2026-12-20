@@ -55,7 +55,7 @@ def store(tmp_path):
 
 
 def test_retrieve_trouve_le_bon_document(store):
-    hits = retrieve("how many working days of paid annual leave", k=3, store=store, embedder=FakeEmbedder())
+    hits = retrieve("how many working days of paid annual leave", k=3, mode="dense", store=store, embedder=FakeEmbedder())
     assert len(hits) == 3 and hits[0]["score"] >= hits[-1]["score"]
     assert any(h["document_id"] == "02_Employee_Handbook" and "24 working days" in h["text"] for h in hits)
     assert all("citation" in h for h in hits)

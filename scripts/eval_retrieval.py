@@ -2,9 +2,11 @@
 Pour chaque question qui a une réponse : le ou les bons documents sont-ils dans les k premiers segments ?
 Pour les questions sans réponse : quel est le meilleur score ? (sert à fixer le seuil « je ne sais pas »).
 
-Usage : python -m scripts.eval_retrieval                  (les 20 questions, k = 5)
+Usage : python -m scripts.eval_retrieval                      (les 20 questions, mode hybrid, k = 8)
+        python -m scripts.eval_retrieval --mode dense         (sens seulement)
+        python -m scripts.eval_retrieval --compare            (dense et hybrid cote a cote : le plus utile)
         python -m scripts.eval_retrieval --k 8
-        python -m scripts.eval_retrieval --ask "Combien de jours de congés ai-je ?"      (une question libre)
+        python -m scripts.eval_retrieval --ask "Combien de jours de congés ai-je ?" --mode hybrid
 Prérequis : PostgreSQL et Ollama lancés, documents indexés. Ne modifie rien."""
 import argparse
 import json
@@ -12,6 +14,7 @@ import sys
 from typing import Callable
 
 from src.config import BASE_DIR
+from src.retrieval.retriever import DEFAULT_K, DEFAULT_MODE, MODES
 
 QUESTIONS_FILE = BASE_DIR / "data" / "evaluation" / "questions_answers.json"
 
@@ -27,7 +30,7 @@ def _ranked_files(hits: list[dict], doc_names: dict[str, str]) -> list[str]:
 
 
 def evaluate(questions: list[dict], search: Callable[[str, int], list[dict]], doc_names: dict[str, str],
-             k: int = 5) -> dict:
+             k: int = DEFAULT_K) -> dict:
     """search(question, k) -> segments (comme VectorStore.search). doc_names : document_id -> nom de fichier."""
     rows = []
     for q in questions:
@@ -88,14 +91,35 @@ def print_report(result: dict) -> None:
         print("Si les deux plages se chevauchent, le score seul ne suffit pas a refuser : voir etape 2.")
 
 
+def print_comparison(a: dict, b: dict, label_a: str = "dense", label_b: str = "hybrid") -> None:
+    """Deux modes cote a cote : resume, puis les questions dont le resultat change."""
+    sa, sb = a["summary"], b["summary"]
+    n = sa["n_answerable"]
+    print(f"\nComparaison {label_a} / {label_b}  (k = {sa['k']}, {n} questions avec reponse)\n")
+    print(f"{'':50} {label_a:>8} {label_b:>8}")
+    for title, key in (("Au moins un bon document", "any_found"), ("Tous les bons documents", "all_found"),
+                       ("Bon document en tete (rang 1)", "top1")):
+        print(f"{title:50} {sa[key]:>5}/{n} {sb[key]:>5}/{n}")
+    print(f"{'MRR (1 = toujours en tete)':50} {sa['mrr']:>8.2f} {sb['mrr']:>8.2f}")
+    changes = [(ra, rb) for ra, rb in zip(a["rows"], b["rows"]) if _status(ra) != _status(rb)
+               or ra.get("first_rank") != rb.get("first_rank")]
+    if changes:
+        print("\nQuestions qui changent :")
+        for ra, rb in changes:
+            print(f"  {ra['id']}  {_status(ra)} (rang {ra.get('first_rank')}) -> {_status(rb)} (rang {rb.get('first_rank')})"
+                  f"   {ra['question'][:50]}")
+
+
 def _load_questions() -> list[dict]:
     return json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["questions"]
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--k", type=int, default=5)
+    parser.add_argument("--k", type=int, default=DEFAULT_K)
     parser.add_argument("--ask", help="affiche les segments trouves pour une question libre")
+    parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
+    parser.add_argument("--compare", action="store_true", help="dense et hybrid cote a cote")
     args = parser.parse_args(argv)
 
     from src.document_management import db
@@ -106,11 +130,17 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("Aucun document en base : lance l'API et indexe les documents d'abord.")
 
     if args.ask:
-        for hit in retrieve(args.ask, k=args.k):
+        for hit in retrieve(args.ask, k=args.k, mode=args.mode):
             print(f"{hit['score']:.2f}  {doc_names.get(hit['document_id'], '?')}  |  {hit['citation']}")
             print(f"      {hit['text'][:110].replace(chr(10), ' ')}...")
         return
-    print_report(evaluate(_load_questions(), lambda q, k: retrieve(q, k=k), doc_names, k=args.k))
+    questions = _load_questions()
+    if args.compare:
+        dense = evaluate(questions, lambda q, k: retrieve(q, k=k, mode="dense"), doc_names, k=args.k)
+        hybrid = evaluate(questions, lambda q, k: retrieve(q, k=k, mode="hybrid"), doc_names, k=args.k)
+        print_comparison(dense, hybrid)
+        return
+    print_report(evaluate(questions, lambda q, k: retrieve(q, k=k, mode=args.mode), doc_names, k=args.k))
 
 
 if __name__ == "__main__":

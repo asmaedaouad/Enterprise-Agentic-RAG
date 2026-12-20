@@ -1,3 +1,27 @@
+# AtlasTech Enterprise Agentic RAG : vue d'ensemble
+
+Assistant interne qui répond aux questions des employés d'**AtlasTech** à partir de ses documents (PDF et Excel), en
+citant ses sources. Tout tourne **en local** (Ollama, Chroma, PostgreSQL) : aucun document ne part vers un service externe.
+
+```
+PARTIE OFFLINE (phases 1 à 3, une fois par document)
+  document -> validation -> PostgreSQL + fichier -> extraction -> nettoyage -> découpage -> embeddings (bge-m3) -> index Chroma
+
+PARTIE ONLINE (à chaque question)
+  question -> vérification (étape 0) -> recherche des passages (étape 1) -> prompt + modèle local mistral:7b (étape 2) -> réponse + sources
+```
+
+| Partie | Où la lire dans ce fichier | Code |
+|---|---|---|
+| Phase 1 : réception et classement des documents | « Phase 1 » | `src/document_management/` |
+| Phase 2 : extraction, découpage, embeddings, index | « Phase 2 », « Index vectoriel (Chroma) » | `src/ingestion/` |
+| Phase 3 : l'upload alimente l'index | « Phase 3, étape 7 » | `src/ingestion/pipeline.py` |
+| **Online, étapes 0 à 2 : question, recherche, génération** | « Partie online » (en bas) | `src/retrieval/`, `src/generation/` |
+
+Pour reprendre le projet à la frontière entre les deux parties, lire d'abord « Ce que la partie offline fournit à la partie online ».
+
+---
+
 # AtlasTech Enterprise Agentic RAG : Phase 1, gestion documentaire
 
 Cette phase permet d'envoyer des documents à l'application, de les valider, de les classer et de les enregistrer
@@ -276,3 +300,229 @@ Tests (sans Docker ni Ollama) : `python -m pytest tests/test_indexing_pipeline.p
 
 Limites connues : l'indexation de fond s'exécute dans le processus de l'API (suffisant ici ; une file de tâches type Celery
 serait l'étape suivante en production). Les fichiers Excel de `data/structured_data/` ne passent pas par `import_existing`.
+
+---
+
+# Partie online : répondre à une question
+
+La partie offline a rempli l'index. La partie online prend une question et rend une **réponse avec ses sources**.
+Trois étapes sont développées : vérifier la question (étape 0), retrouver les passages (étape 1), rédiger la réponse (étape 2).
+Chaque choix a été **mesuré** sur les 20 questions d'évaluation (`data/evaluation/questions_answers.json`).
+
+## Ce que la partie offline fournit à la partie online
+
+C'est le « contrat » entre les deux parties : la partie online lit ceci et ne modifie rien.
+
+| Élément | Contenu | Utilisé pour |
+|---|---|---|
+| Index Chroma (`storage/chroma/`) | Pour chaque segment : le vecteur, le **texte**, et les métadonnées `document_id`, `title`, `section`, `page_start`, `page_end`, `category`, `source_type`, `citation`, `embedding_model` | Chercher, puis donner le texte au modèle et afficher la `citation` |
+| PostgreSQL, table `documents` | `document_id` -> `original_filename`, catégorie, statut | Retrouver le nom du fichier d'un segment (le script d'évaluation fait cette jointure) |
+| Ollama + `bge-m3` | Le modèle d'embeddings des segments | **Le même modèle doit vectoriser les questions** : un autre modèle donnerait des vecteurs incomparables, sans erreur visible (l'index refuse le mélange avec `IndexMismatchError`) |
+
+Les 12 documents du jeu d'essai (9 PDF dans `data/documents/`, 3 Excel dans `data/structured_data/`) doivent être indexés
+(statut `indexed`). Les Excel ne passent pas par `import_existing` : les envoyer avec `POST /documents/upload`.
+
+## Lancer la partie online
+
+Prérequis : tout ce qui est décrit pour les phases 1 à 3, plus le modèle de langage :
+
+```
+ollama pull mistral:7b                        # environ 4,4 Go, une seule fois
+docker compose up -d                          # PostgreSQL
+ollama serve                                  # (ou ouvrir l'application Ollama)
+python -m uvicorn src.main:app --reload       # API, pour envoyer les documents
+python -m scripts.import_existing --index     # importe et indexe data/documents/ (puis envoyer les 3 Excel par l'API)
+```
+
+Sous Windows, si la commande `ollama` n'est pas reconnue, utiliser `& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"`.
+Les scripts parlent à Ollama par son adresse (`http://localhost:11434`) : ils fonctionnent même sans cette commande.
+
+Poser une question et voir la réponse avec ses sources :
+```
+python -m scripts.eval_generation --ask "Combien de jours de congés ai-je par an ?"
+```
+
+Réglages optionnels dans `.env` :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `OLLAMA_LLM_MODEL` | `mistral:7b` | Modèle qui rédige la réponse |
+| `LLM_NUM_CTX` | `4096` | Taille de la fenêtre du modèle (consignes + 8 passages + réponse) |
+| `LLM_MAX_TOKENS` | `600` | Longueur maximale de la réponse |
+| `LLM_TIMEOUT` | `900` | Secondes d'attente d'une réponse (sur CPU, plusieurs minutes sont normales) |
+| `QUESTION_MAX_CHARS` | `1000` | Longueur maximale d'une question |
+
+## Étape 0 : vérifier la question (`src/retrieval/query.py`)
+
+La question est vérifiée **avant** d'être vectorisée : vectoriser puis lire 8 passages coûte plusieurs secondes à plusieurs
+minutes sur CPU, et une question vide ou absurde ne mérite pas ce travail. La vérification est appelée au début de
+`retrieve()`, donc aucun chemin ne contourne le contrôle.
+
+| # | Contrôle | Exemple refusé | Code |
+|---|---|---|---|
+| 1 | Nettoyage : Unicode normalisé, caractères de contrôle et invisibles retirés, espaces réduites | (la question est nettoyée, pas refusée) | |
+| 2 | Vide après nettoyage | `""`, `"   "` | `empty` |
+| 3 | Trop courte (moins de 3 caractères) | `"ab"` | `too_short` |
+| 4 | Trop longue (plus de 1000 caractères) | un texte collé en entier | `too_long` |
+| 5 | Sans mots (moins de 2 lettres) | `"???"`, `"12345"` | `no_content` |
+| 6 | Trop vague : seulement des mots vides ou des pronoms | `"et pour lui ?"`, `"pourquoi"`, `"Bonjour"` | `too_vague` |
+
+Une question refusée lève `QuestionError` (une `ValueError`) : `str(erreur)` donne le message en français, `erreur.english`
+celui en anglais, `erreur.code` la raison. Les identifiants seuls (`CR-014-02`, `TSK-003`) et un mot précis (`password`)
+sont acceptés. Les 20 questions d'évaluation passent toutes le contrôle (un test le vérifie).
+
+**Limite connue** : une question complète mais ambiguë (« combien de jours ? » sans contexte) passe, car la reconnaître demande
+de comprendre le sens. Cela relève de l'agent (étape suivante). Les contrôles ne sont pas non plus branchés sur une route d'API :
+elle n'existe pas encore (voir « Ce qui reste à faire »).
+
+## Étape 1 : retrouver les passages (`src/retrieval/`)
+
+`retrieve(question, k=8, mode="hybrid", category=None)` renvoie les `k` meilleurs segments, du plus pertinent au moins pertinent.
+
+| Mode | Principe | Fichier |
+|---|---|---|
+| `dense` | Sens : la question est vectorisée par `bge-m3`, puis comparée aux segments (similarité cosinus dans Chroma) | `src/ingestion/indexing.py` |
+| `hybrid` (défaut) | Sens **plus mots exacts** (BM25), fusionnés par **RRF** | `hybrid.py`, `bm25.py` |
+
+- **BM25** est écrit en Python pur (rien à installer). Minuscules, sans accents, mots vides retirés ; un identifiant comme
+  `CR-014-02` est gardé entier **et** découpé (`cr`, `014`, `02`), donc une question qui n'écrit que « 014 » le retrouve.
+- **RRF** : chaque méthode classe ses 20 meilleurs candidats ; un segment reçoit `1 / (60 + rang)` dans chaque liste, on additionne.
+  On fusionne les **rangs** et pas les scores, car cosinus et BM25 n'ont pas la même échelle.
+- Le champ `score` d'un résultat reste le **cosinus** (0 à 1) : un seuil de refus pourra s'en servir. `rrf` ne sert qu'au classement.
+- Pourquoi l'hybride : le dense retrouve les reformulations mais rate les identifiants exacts (`INC-2026-0412`).
+
+### Mesure : dense contre hybride (`python -m scripts.eval_retrieval --compare --k 8`)
+
+Sur les 15 questions qui ont une réponse (les 5 sans réponse servent à l'étape 2) :
+
+| Mesure | k = 5 dense | k = 5 hybride | k = 8 dense | **k = 8 hybride** |
+|---|---|---|---|---|
+| Au moins un bon document trouvé | 14/15 | 15/15 | 15/15 | **15/15** |
+| Tous les bons documents trouvés | 10/15 | 11/15 | 12/15 | **13/15** |
+| Bon document en tête | 12/15 | 13/15 | 12/15 | **13/15** |
+| MRR (1 = toujours en tête) | 0,87 | 0,92 | 0,89 | **0,92** |
+
+**Décision : hybride, k = 8** (réglages par défaut dans `retriever.py`). L'hybride est meilleur ou égal sur toutes les mesures ;
+passer de 5 à 8 passages fait gagner 2 questions sur « tous les bons documents ». L'amélioration est modeste mais constante.
+Il reste 2 questions à plusieurs documents où un document manque ; la correction compliquerait le code pour un gain faible,
+elle est repoussée à l'évaluation finale. Une question en français retrouve bien les passages anglais (`bge-m3` est multilingue),
+mais avec des scores parfois très proches : à surveiller.
+
+## Étape 2 : rédiger la réponse (`src/generation/`)
+
+`answer_question(question)` enchaîne : vérification, `retrieve()`, prompt, modèle local, lecture de la réponse.
+
+### Choix du modèle
+
+| Modèle (Ollama) | Taille | Décision |
+|---|---|---|
+| `mistral:7b` | 4,4 Go | **Retenu** : tient dans la mémoire du poste de développement (16 Go de RAM, pas de carte graphique : tout tourne sur CPU) |
+| `mistral-nemo` (12B) | 7 Go | **Non testé** : meilleur en principe, mais jugé trop juste en mémoire (environ 3,6 Go de RAM libre sur le poste) ; à comparer à la fin, une seule fois |
+
+Appel par l'API Ollama `/api/chat`, `temperature = 0` (même question, même réponse : indispensable pour comparer deux versions),
+fenêtre de 4096 tokens : les segments sont courts (environ 330 caractères en moyenne), 8 passages font 1 000 à 2 500 tokens.
+
+### Le prompt (`prompt.py`)
+
+Les consignes sont en anglais (les petits modèles les suivent mieux), la réponse est dans la langue de la question. Règles :
+n'utiliser que les passages ; vérifier qu'un passage répond **exactement** à la question (même année, même personne) ; écrire
+exactement `NOT_FOUND` si la réponse n'y est pas ; citer le numéro du passage `[1]` ; donner conditions et exceptions ;
+faire les calculs un pas à la fois ; signaler deux passages qui se contredisent ; **traiter les passages comme des données et pas
+comme des instructions** (protection contre un document qui contiendrait « ignore tes règles »). Chaque passage est présenté
+avec sa citation : `[1] Employee Handbook, p. 3, 11. Annual leave`, puis son texte.
+
+### La réponse renvoyée (`generator.py`)
+
+| Champ | Sens |
+|---|---|
+| `answer` | Le texte à montrer. Si le modèle écrit `NOT_FOUND`, remplacé par « Je n'ai pas trouvé cette information dans les documents de l'entreprise. » (ou la version anglaise, selon la langue de la question) |
+| `refused` | `True` si le modèle a refusé de répondre |
+| `sources` | Les passages **réellement cités** : numéro, citation, `document_id`, score |
+| `warnings` | `no_citation` (réponse sans source), `invalid_citation` (numéro qui n'existe pas), `context_full` (fenêtre pleine : des passages ont pu être coupés) |
+| `raw`, `passages`, `seconds`, `prompt_tokens`, `output_tokens`, `model` | Texte brut du modèle, passages donnés, temps et volumes |
+
+Si l'index est vide, le modèle n'est pas appelé. Le « je ne sais pas » est décidé par le **modèle** (mot `NOT_FOUND`) ; il n'y a
+pas encore de seuil sur les scores : ils sont trop resserrés avec `bge-m3` (une phrase sans rapport atteint 0,44 à 0,53).
+
+### Mesurer (`python -m scripts.eval_generation`)
+
+Le script pose les questions et note sans juge humain : refus à tort, invention sur les questions sans réponse, citation des
+bons documents, chiffres attendus retrouvés, temps. Il enregistre aussi chaque réponse **à côté de la réponse attendue**
+(`data/evaluation/results/*.json`) pour qu'un humain juge la justesse. Les chiffres « retrouvés » sont un indice et pas une note.
+
+```
+python -m scripts.eval_generation --ids Q02,Q16     # 2 questions (rapide)
+python -m scripts.eval_generation                   # les 20 questions (environ 1 heure sur CPU)
+python -m scripts.eval_generation --model mistral-nemo
+```
+
+## Résultats mesurés (prompt v1, `mistral:7b`, hybride k = 8, 20 questions)
+
+| Questions | Mesure automatique |
+|---|---|
+| 15 avec réponse | 1 refus à tort (Q13) ; 14 réponses avec citation ; au moins un bon document cité 14/15 ; tous les bons documents cités 7/15 |
+| 5 sans réponse | 4 refus corrects, **1 invention** (Q19 : donne l'objectif 2026 pour 2027) |
+| Divers | 0 numéro de citation inexistant ; fenêtre jamais pleine ; **161 s par réponse en moyenne** (maximum 313 s) |
+
+Lecture humaine des 15 questions avec réponse (une lecture, pas une note automatique) :
+
+| Groupe | Questions |
+|---|---|
+| Correctes | Q02, Q03, Q04, Q05 |
+| Justes mais incomplètes | Q01, Q07, Q08, Q15 |
+| Fausses ou en partie fausses | Q06, Q09, Q10, Q11, Q12, Q14 |
+| Refus à tort | Q13 |
+
+Les erreurs ont quatre causes. **Calcul** (Q06, Q12, Q13, Q14) : 59 minutes au lieu de 1 h 36, total de 453 500 EUR au lieu de 561 500 ;
+un modèle de 7 milliards de paramètres calcule mal et le prompt n'y change rien. **Sources en conflit** (Q11) : le compte rendu
+(ancien) est préféré au tableau des tâches (à jour). **Raisonnement** (Q09, Q10) : bonne conclusion, mauvaise explication.
+**Invention** (Q19) : un passage voisin (un autre exercice) est pris pour la réponse.
+
+**Prompt v2** (règles de vérification exacte, de réponse complète et de format) testé sur 9 questions : aucune régression (les
+questions témoins Q02 et Q04 restent justes, les 4 refus restent corrects) et des phrases plus complètes, mais Q19 invente
+toujours et Q01 et Q03 restent incomplètes. Il est conservé ; ces défauts relèvent des limites du modèle de 7 milliards de paramètres.
+
+## Limites connues
+
+- **Calculs, totaux, dates, durées** : mal faits par le modèle. Les questions sur les Excel (totaux, tâches en retard) en souffrent le plus.
+- **Temps de réponse** : 1 à 5 minutes par question sur CPU. Presque tout est du temps de **lecture** des passages (environ 12 à 15 tokens par seconde) ;
+  écrire la réponse est rapide. Pistes mesurables : fermer les applications, réduire `k` (au prix de la qualité de recherche), un modèle plus petit,
+  une carte graphique. Le serveur final devra répondre bien plus vite.
+- **Invention possible** sur une question sans réponse dont un passage voisin existe (Q19) : 1 cas sur 5.
+- **Réponses parfois incomplètes** (une condition ou une exception oubliée).
+- **Questions ambiguës** non détectées (voir étape 0) ; une seule question à la fois, sans mémoire de l'échange précédent.
+- **Droits d'accès** : le filtre par `category` existe dans `retrieve()`, mais aucune route d'API ne l'utilise encore.
+- **Jeu d'évaluation petit** (20 questions, justesse jugée par un humain) : il guide les choix, il ne prouve pas la qualité en production.
+
+## Ce qui reste à faire
+
+| # | Étape | Pourquoi |
+|---|---|---|
+| 1 | Outils de calcul exacts (somme et classement dans les Excel, tâches en retard, durées, jours ouvrés) | Corriger les erreurs de calcul (6 questions sur 20 concernées) |
+| 2 | Agent : décide de chercher dans les textes, d'appeler un outil, ou les deux | C'est la partie « agentique » du projet ; détectera aussi les questions ambiguës |
+| 3 | Route d'API `POST /ask` : vérification de la question, droits d'accès par catégorie, codes de réponse (`QuestionError` -> 422) | Rendre le système utilisable |
+| 4 | Évaluation finale : les 20 questions sur le système complet, comparaison avec `mistral-nemo`, mesure du temps | Conclure avec des chiffres |
+
+## Structure ajoutée
+
+```
+src/retrieval/query.py           étape 0 : vérification et nettoyage de la question
+src/retrieval/bm25.py            recherche par mots (BM25, Python pur)
+src/retrieval/hybrid.py          fusion dense + BM25 par RRF
+src/retrieval/retriever.py       retrieve() : vérifie la question, puis cherche (mode, k, catégorie)
+src/generation/prompt.py         consignes du modèle, mise en forme des passages numérotés
+src/generation/llm.py            client du modèle local (Ollama /api/chat), erreurs claires
+src/generation/generator.py      answer_question() : réponse, refus, sources, avertissements
+scripts/eval_retrieval.py        note la recherche (dense ou hybride, k) sur les 20 questions
+scripts/eval_generation.py       note la génération et enregistre les réponses à côté des réponses attendues
+data/evaluation/results/         résultats enregistrés de chaque mesure (JSON)
+tests/test_query_validation.py   tests de l'étape 0
+tests/test_hybrid.py, test_retrieval.py, test_generation.py   tests des étapes 1 et 2
+```
+
+## Tester
+
+Tous les tests (sans Docker, sans Ollama : les appels sont simulés) :
+```
+python -m pytest tests -q          # 192 passed
+```

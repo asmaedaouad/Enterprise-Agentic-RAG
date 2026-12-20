@@ -8,6 +8,7 @@ from src.ingestion.embeddings import Embedder
 from src.ingestion.indexing import VectorStore
 from src.ingestion.pipeline import get_store
 from src.retrieval.hybrid import hybrid_search
+from src.retrieval.query import validate_question
 
 DEFAULT_K = 8          # mesuré sur les 20 questions : k = 8 trouve plus de documents que k = 5 (voir eval_retrieval --compare)
 DEFAULT_MODE = "hybrid"   # mesuré : meilleur que « dense » sur toutes les mesures
@@ -17,10 +18,9 @@ MODES = ("dense", "hybrid")
 def retrieve(question: str, k: int = DEFAULT_K, category: str | None = None, mode: str = DEFAULT_MODE,
              store: VectorStore | None = None, embedder: Embedder | None = None) -> list[dict]:
     """Les k meilleurs segments pour la question, du plus pertinent au moins pertinent.
-    Chaque segment : text, score (cosinus, 1 = très proche), citation, document_id, title, section, page_start..."""
-    question = (question or "").strip()
-    if not question:
-        raise ValueError("La question est vide.")
+    Chaque segment : text, score (cosinus, 1 = très proche), citation, document_id, title, section, page_start...
+    Lève QuestionError (une ValueError) si la question est refusée par src/retrieval/query.py."""
+    question = validate_question(question)          # étape 0 : refuse une question vide, absurde ou démesurée AVANT l'embedding
     if k < 1:
         raise ValueError("k doit être au moins 1.")
     if mode not in MODES:

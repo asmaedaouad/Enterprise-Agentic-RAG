@@ -231,3 +231,48 @@ Le script de démonstration écrit dans `storage/chroma_demo/` (index séparé, 
 les 3 meilleurs segments avec leur score et leur citation.
 
 Changer de modèle d'embeddings impose de supprimer le dossier de l'index et de tout réindexer.
+
+---
+
+# Phase 3, étape 7 : l'upload alimente l'index
+
+Avant, l'index Chroma n'était rempli que par le script de démonstration. Maintenant, **chaque document envoyé est indexé
+automatiquement** et l'état est visible dans PostgreSQL.
+
+```
+POST /documents/upload  ->  201, status = stored     (réponse immédiate)
+        └─ tâche de fond :  processing  ->  indexed    (chunk_count = nombre de segments)
+                                         ->  failed     (index_error = la raison)
+```
+
+| Événement | Ce qui se passe | Où |
+|---|---|---|
+| Upload d'un PDF ou XLSX | extraction, découpage, embeddings, écriture dans Chroma avec l'**UUID** du document et sa catégorie | `src/ingestion/pipeline.py` |
+| Upload d'un DOCX, TXT ou CSV | stocké mais non indexable : `status = failed`, `index_error` explicite | idem |
+| Ollama arrêté, PDF sans texte... | `status = failed`, aucun segment à moitié écrit dans l'index | idem |
+| `POST /documents/{id}/index` | (ré)indexe : à utiliser après un `failed`. Sans doublons (anciens segments supprimés d'abord) | `src/main.py` |
+| `DELETE /documents/{id}` | supprime les segments de Chroma **puis** PostgreSQL et le fichier. Si Chroma échoue : rien n'est supprimé (erreur 500), on peut réessayer | `src/main.py` |
+| `PATCH` de la catégorie | met à jour les métadonnées dans Chroma, sans recalculer les vecteurs | `pipeline.sync_after_update` |
+| `PATCH` du titre | réindexation (le titre est dans les citations et dans le texte vectorisé) | idem |
+| Document supprimé pendant son indexation | les segments écrits entre-temps sont retirés | `pipeline.index_document` |
+
+Base existante : les colonnes `chunk_count` et `index_error` sont ajoutées automatiquement au démarrage de l'API
+(`ALTER TABLE ... IF NOT EXISTS`), sans perdre de données.
+
+Réglage : `AUTO_INDEX=false` dans `.env` désactive l'indexation automatique (upload seul, indexation à la demande).
+
+```
+ollama serve                                   # Ollama doit tourner, bge-m3 installé
+python -m uvicorn src.main:app --reload
+python -m scripts.import_existing --index      # importe data/documents/ puis indexe chaque document
+```
+
+Suivre l'état : `GET /documents?status=indexed`, `?status=failed`. Dans PostgreSQL :
+```
+docker exec -it atlastech_postgres psql -U atlastech -d atlastech -c "SELECT original_filename, status, chunk_count, index_error FROM documents;"
+```
+
+Tests (sans Docker ni Ollama) : `python -m pytest tests/test_indexing_pipeline.py -v`
+
+Limites connues : l'indexation de fond s'exécute dans le processus de l'API (suffisant ici ; une file de tâches type Celery
+serait l'étape suivante en production). Les fichiers Excel de `data/structured_data/` ne passent pas par `import_existing`.

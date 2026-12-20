@@ -25,3 +25,5 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL") or "intfloat/multilingual-e5-smal
 # --- Phase 2 : index vectoriel ---
 CHROMA_DIR = Path(os.getenv("CHROMA_DIR") or BASE_DIR / "storage" / "chroma")
 CHROMA_COLLECTION = "atlastech_chunks"
+# --- Phase 3 : indexation automatique après l'upload (mettre AUTO_INDEX=false pour désactiver) ---
+AUTO_INDEX = (os.getenv("AUTO_INDEX") or "true").lower() not in ("0", "false", "no")

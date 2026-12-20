@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from src import main
 from src.document_management import db, upload
+from src.ingestion import pipeline
 
 PDF = Path(__file__).resolve().parents[1] / "data" / "documents" / "hr" / "02_Employee_Handbook.pdf"
 
@@ -16,6 +17,9 @@ def client(monkeypatch, tmp_path):
     store = {}
     monkeypatch.setattr(upload, "STORAGE_DIR", tmp_path)
     monkeypatch.setattr(db, "init_db", lambda: None)
+    monkeypatch.setattr(main, "AUTO_INDEX", False)                    # l'indexation a ses propres tests
+    monkeypatch.setattr(pipeline, "remove_from_index", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline, "sync_after_update", lambda *a, **k: None)
     monkeypatch.setattr(db, "find_by_hash", lambda h: next((r for r in store.values() if r["file_hash"] == h), None))
 
     def insert(m):

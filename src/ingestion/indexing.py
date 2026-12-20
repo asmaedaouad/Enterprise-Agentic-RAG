@@ -58,6 +58,14 @@ class VectorStore:
         """Supprime tous les segments d'un document (avant une réindexation, ou à la suppression du document)."""
         self.collection.delete(where={"document_id": document_id})
 
+    def update_category(self, document_id: str, category: str) -> int:
+        """Change la catégorie de tous les segments d'un document, sans recalculer les vecteurs."""
+        got = self.collection.get(where={"document_id": document_id}, include=["metadatas"])
+        if got["ids"]:
+            self.collection.update(ids=got["ids"],
+                                   metadatas=[{**m, "category": category} for m in got["metadatas"]])
+        return len(got["ids"])
+
     # ---------- lecture ----------
     def count(self, document_id: str | None = None) -> int:
         if document_id is None:

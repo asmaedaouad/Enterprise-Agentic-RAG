@@ -7,7 +7,7 @@ from src.document_management.metadata import DocumentMetadata
 
 COLUMNS = ("document_id, original_filename, title, category, subcategory, department, "
            "document_type, version, document_date, file_type, file_size, file_hash, "
-           "storage_path, category_source, status, uploaded_at, updated_at")
+           "storage_path, category_source, status, uploaded_at, updated_at, chunk_count, index_error")
 
 # Colonnes modifiables via la correction manuelle
 UPDATABLE = {"title", "category", "subcategory", "department", "document_type",
@@ -94,4 +94,15 @@ def delete_document(document_id: str) -> dict | None:
     with connect() as conn:
         row = conn.execute(f"DELETE FROM documents WHERE document_id = %s RETURNING {COLUMNS}",
                            (document_id,)).fetchone()
+    return _clean(row)
+
+
+def set_index_status(document_id: str, status: str, chunk_count: int | None = None,
+                     error: str | None = None) -> dict | None:
+    """Met à jour l'état d'indexation (processing / indexed / failed). None si le document n'existe plus."""
+    with connect() as conn:
+        row = conn.execute(
+            f"""UPDATE documents SET status = %s, chunk_count = %s, index_error = %s, updated_at = now()
+                WHERE document_id = %s RETURNING {COLUMNS}""",
+            (status, chunk_count, error, document_id)).fetchone()
     return _clean(row)

@@ -4,14 +4,15 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Literal
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from src.config import MAX_FILE_SIZE
+from src.config import AUTO_INDEX, MAX_FILE_SIZE
 from src.document_management import db
 from src.document_management.upload import (correct_document, ensure_storage, process_upload,
                                             remove_document)
 from src.document_management.validation import ValidationError
+from src.ingestion import pipeline
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 NOT_NULLABLE = {"title", "category", "department", "document_type", "version"}
@@ -44,12 +45,25 @@ def _check_id(document_id: str) -> None:
 
 
 @app.post("/documents/upload", status_code=201)
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(background: BackgroundTasks, file: UploadFile = File(...)):
     data = await file.read(MAX_FILE_SIZE + 1)   # on ne lit jamais plus que la limite + 1 octet
     try:
-        return process_upload(file.filename, data)
+        row = process_upload(file.filename, data)
     except ValidationError as exc:
         raise HTTPException(exc.status_code, exc.message)
+    if AUTO_INDEX:      # l'indexation (embeddings) peut durer : la réponse part tout de suite, status = stored
+        background.add_task(pipeline.index_document, row["document_id"])   # puis processing -> indexed | failed
+    return row
+
+
+@app.post("/documents/{document_id}/index", status_code=202)
+def index_document(document_id: str, background: BackgroundTasks):
+    """(Ré)indexe un document : après un échec (status failed), ou pour tout recalculer."""
+    _check_id(document_id)
+    if not db.get_document(document_id):
+        raise HTTPException(404, "Document introuvable.")
+    background.add_task(pipeline.index_document, document_id)
+    return {"document_id": document_id, "message": "Indexation lancée : suivre le champ status avec GET /documents/{id}."}
 
 
 @app.get("/documents")
@@ -67,7 +81,7 @@ def get_document(document_id: str):
 
 
 @app.patch("/documents/{document_id}")
-def update_document(document_id: str, body: DocumentUpdate):
+def update_document(document_id: str, body: DocumentUpdate, background: BackgroundTasks):
     _check_id(document_id)
     fields = body.model_dump(exclude_unset=True)
     if not fields:
@@ -77,12 +91,17 @@ def update_document(document_id: str, body: DocumentUpdate):
     row = correct_document(document_id, fields)
     if not row:
         raise HTTPException(404, "Document introuvable.")
+    background.add_task(pipeline.sync_after_update, document_id, fields)   # index cohérent avec PostgreSQL
     return row
 
 
 @app.delete("/documents/{document_id}")
 def delete_document(document_id: str):
     _check_id(document_id)
+    try:
+        pipeline.remove_from_index(document_id)      # d'abord l'index : s'il échoue, rien n'est supprimé, on peut réessayer
+    except Exception as exc:
+        raise HTTPException(500, f"Suppression dans l'index impossible, document conservé : {exc}")
     row = remove_document(document_id)
     if not row:
         raise HTTPException(404, "Document introuvable.")

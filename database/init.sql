@@ -23,3 +23,7 @@ CREATE TABLE IF NOT EXISTS documents (
 
 CREATE INDEX IF NOT EXISTS idx_documents_category ON documents (category);
 CREATE INDEX IF NOT EXISTS idx_documents_status   ON documents (status);
+
+-- Phase 3 / étape 7 : suivi de l'indexation (ALTER idempotent : fonctionne aussi sur une base déjà créée)
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS chunk_count INTEGER;   -- nombre de segments dans l'index
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS index_error TEXT;      -- raison si status = failed

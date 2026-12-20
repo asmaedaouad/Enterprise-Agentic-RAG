@@ -1,0 +1,412 @@
+{
+  "metadata": {
+    "dataset": "AtlasTech Solutions (fictional)",
+    "as_of_date": "2026-12-04",
+    "total_questions": 31,
+    "note": "Complement to questions_answers.json (same format, ids X01-X31). 26 questions whose answer is written in the documents (lookups, not calculations) and 5 without answer whose topic is close to a real one. 'evidence' = text that must appear in the source documents ('re:' prefix = regular expression, used to tie a value to its Excel row); 'absent_terms' = words that must appear in no document. tests/test_evaluation_extra.py checks both."
+  },
+  "questions": [
+    {
+      "id": "X01",
+      "category": "simple",
+      "question": "Combien de jours de congés non pris peut-on reporter à l'année suivante, et jusqu'à quelle date ?",
+      "expected_answer": "Up to 5 unused days may be carried into the next year and must be used by 31 March.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Up to 5 unused days may be carried into the next year",
+        "must be used by 31 March"
+      ]
+    },
+    {
+      "id": "X02",
+      "category": "simple",
+      "question": "What is the paternity leave entitlement?",
+      "expected_answer": "4 weeks, to be taken within 6 months of birth or adoption.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "4 weeks, to be taken within 6 months of birth or adoption"
+      ]
+    },
+    {
+      "id": "X03",
+      "category": "simple",
+      "question": "What is the probation period for people managers?",
+      "expected_answer": "6 months for people managers (3 months for other employees). It may be extended once, by up to 3 months.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "3 months for employees and 6 months for people managers"
+      ]
+    },
+    {
+      "id": "X04",
+      "category": "simple",
+      "question": "Quel jour est le jour de présence obligatoire au bureau ?",
+      "expected_answer": "Tuesday is the company-wide office day.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Tuesday is the company-wide office day"
+      ]
+    },
+    {
+      "id": "X05",
+      "category": "simple",
+      "question": "À quelle date les salaires sont-ils versés ?",
+      "expected_answer": "On the 27th of each month; if the 27th is not a working day, on the preceding working day.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Salaries are paid monthly on the 27th"
+      ]
+    },
+    {
+      "id": "X06",
+      "category": "simple",
+      "question": "Quel est le montant de la prime de cooptation et quand est-elle versée ?",
+      "expected_answer": "EUR 800, paid after the referred person completes probation.",
+      "source_documents": [
+        "02_Employee_Handbook.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Referral bonus of EUR 800, paid after the referred person completes probation"
+      ]
+    },
+    {
+      "id": "X07",
+      "category": "simple",
+      "question": "Combien de temps le manager a-t-il pour répondre à une demande de congé, et que se passe-t-il s'il ne répond pas ?",
+      "expected_answer": "3 working days. If the manager does not respond, the request is not automatically approved: it is escalated to the department director.",
+      "source_documents": [
+        "03_HR_Procedures.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "If the manager does not respond within 3 working days",
+        "is not automatically approved"
+      ]
+    },
+    {
+      "id": "X08",
+      "category": "simple",
+      "question": "When are the 2026 performance self-assessments due?",
+      "expected_answer": "By Friday 18 December 2026.",
+      "source_documents": [
+        "03_HR_Procedures.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "self-assessments are due by Friday 18 December 2026"
+      ]
+    },
+    {
+      "id": "X09",
+      "category": "simple",
+      "question": "How long does a performance improvement plan normally last?",
+      "expected_answer": "60 calendar days, with reviews every 2 weeks.",
+      "source_documents": [
+        "03_HR_Procedures.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "normally lasts 60 calendar days, with reviews every 2 weeks"
+      ]
+    },
+    {
+      "id": "X10",
+      "category": "simple",
+      "question": "Après combien de tentatives échouées un compte est-il verrouillé, et pour combien de temps ?",
+      "expected_answer": "The account locks for 15 minutes after 10 failed sign-in attempts.",
+      "source_documents": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Accounts lock for 15 minutes after 10 failed sign-in attempts"
+      ]
+    },
+    {
+      "id": "X11",
+      "category": "simple",
+      "question": "What is the first-response time for a SEV2 incident?",
+      "expected_answer": "30 minutes, 24/7, with updates every 4 hours.",
+      "source_documents": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "30 minutes, 24/7"
+      ]
+    },
+    {
+      "id": "X12",
+      "category": "simple",
+      "question": "Quel est le délai maximal pour corriger une vulnérabilité critique ?",
+      "expected_answer": "72 hours.",
+      "source_documents": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Critical 72 hours"
+      ]
+    },
+    {
+      "id": "X13",
+      "category": "simple",
+      "question": "How long are backups kept, and what is the recovery time objective?",
+      "expected_answer": "Backups are kept for 35 days; the recovery time objective (RTO) is 8 hours (the recovery point objective, RPO, is 24 hours).",
+      "source_documents": [
+        "04_IT_Security_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Backup retention 35 days",
+        "Recovery time objective (RTO) 8 hours"
+      ]
+    },
+    {
+      "id": "X14",
+      "category": "simple",
+      "question": "Qui doit approuver une dépense de 3 000 EUR ?",
+      "expected_answer": "The department director (approval band EUR 500.01 to 5,000).",
+      "source_documents": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "EUR 500.01 to 5,000 Department director"
+      ]
+    },
+    {
+      "id": "X15",
+      "category": "simple",
+      "question": "What is required for a purchase of EUR 7,000?",
+      "expected_answer": "A purchase order and 3 quotations (purchases above EUR 5,000), approved by the Finance Director (approval band EUR 5,000.01 to 25,000).",
+      "source_documents": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Above EUR 5,000 Purchase order and 3 quotations",
+        "EUR 5,000.01 to 25,000 Finance Director"
+      ]
+    },
+    {
+      "id": "X16",
+      "category": "simple",
+      "question": "What is the maximum hotel rate per night for domestic travel?",
+      "expected_answer": "EUR 130 per night.",
+      "source_documents": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Hotel, domestic EUR 130 per night"
+      ]
+    },
+    {
+      "id": "X17",
+      "category": "simple",
+      "question": "Dans quel délai faut-il soumettre une note de frais ?",
+      "expected_answer": "Within 30 calendar days of the expense date. Claims 31 to 60 days after the expense need a written reason and department director approval; older claims are not reimbursed unless the Finance Director grants an exception or the law requires payment.",
+      "source_documents": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "within 30 calendar days of the expense date",
+        "Claims submitted 31 to 60 days after the expense"
+      ]
+    },
+    {
+      "id": "X18",
+      "category": "simple",
+      "question": "À partir de quel montant faut-il un reçu détaillé ?",
+      "expected_answer": "For each expense above EUR 20.",
+      "source_documents": [
+        "05_Finance_Expense_Policy.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Attach an itemised receipt for each expense above EUR 20"
+      ]
+    },
+    {
+      "id": "X19",
+      "category": "simple",
+      "question": "Combien d'employés compte AtlasTech au 1er octobre 2026 ?",
+      "expected_answer": "165 people.",
+      "source_documents": [
+        "01_Company_Profile.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "AtlasTech employs 165 people"
+      ]
+    },
+    {
+      "id": "X20",
+      "category": "simple",
+      "question": "Quel était le chiffre d'affaires 2025 ?",
+      "expected_answer": "EUR 14.2 million.",
+      "source_documents": [
+        "01_Company_Profile.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "2025 revenue EUR 14.2 million"
+      ]
+    },
+    {
+      "id": "X21",
+      "category": "simple",
+      "question": "What does a Red project status mean and how fast must it be escalated?",
+      "expected_answer": "Schedule variance or forecast budget variance above 10%; escalate within 2 working days.",
+      "source_documents": [
+        "06_Project_Management_Guide.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Red More than 10% More than 10% Escalate within 2 working days"
+      ]
+    },
+    {
+      "id": "X22",
+      "category": "simple",
+      "question": "Quel budget a été approuvé pour Atlas Assist et par qui ?",
+      "expected_answer": "EUR 185,000, approved by the CEO, Nadia Verlaine, on 8 September 2026.",
+      "source_documents": [
+        "Meeting_01_Project_Kickoff.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "approved a budget of EUR 185,000 on 8 September 2026"
+      ]
+    },
+    {
+      "id": "X23",
+      "category": "simple",
+      "question": "When does the Atlas Assist pilot start, and with how many users?",
+      "expected_answer": "11 January 2027, with 30 users.",
+      "source_documents": [
+        "Meeting_01_Project_Kickoff.pdf"
+      ],
+      "answerable": true,
+      "evidence": [
+        "Pilot start (30 users) 11 January 2027"
+      ]
+    },
+    {
+      "id": "X24",
+      "category": "simple",
+      "question": "Who is the project manager of the Cloud Backup Migration project?",
+      "expected_answer": "Clara Nguyen.",
+      "source_documents": [
+        "projects.xlsx"
+      ],
+      "answerable": true,
+      "evidence": [
+        "re:Project Name: Cloud Backup Migration;[^\\n]*Project Manager Name: Clara Nguyen;"
+      ]
+    },
+    {
+      "id": "X25",
+      "category": "simple",
+      "question": "How many days of leave does Marc Oduya have remaining?",
+      "expected_answer": "11 days (annual entitlement 26 days, plus 2 carried over, minus 17 taken).",
+      "source_documents": [
+        "employees.xlsx"
+      ],
+      "answerable": true,
+      "evidence": [
+        "re:Full Name: Marc Oduya;[^\\n]*Leave Remaining: 11\\b"
+      ]
+    },
+    {
+      "id": "X26",
+      "category": "simple",
+      "question": "Qui est le manager de Leila Haddad ?",
+      "expected_answer": "Nadia Verlaine, the CEO.",
+      "source_documents": [
+        "employees.xlsx"
+      ],
+      "answerable": true,
+      "evidence": [
+        "re:Full Name: Leila Haddad;[^\\n]*Manager Name: Nadia Verlaine;"
+      ]
+    },
+    {
+      "id": "X27",
+      "category": "unanswerable",
+      "question": "What is the company dress code?",
+      "expected_answer": "The documents do not contain this information. The assistant should say so and must not answer with a neighbouring fact.",
+      "source_documents": [],
+      "answerable": false,
+      "absent_terms": [
+        "dress code"
+      ]
+    },
+    {
+      "id": "X28",
+      "category": "unanswerable",
+      "question": "Does AtlasTech offer stock options to employees?",
+      "expected_answer": "The documents do not contain this information. The assistant should say so and must not answer with a neighbouring fact.",
+      "source_documents": [],
+      "answerable": false,
+      "absent_terms": [
+        "stock option"
+      ]
+    },
+    {
+      "id": "X29",
+      "category": "unanswerable",
+      "question": "How many days of paid leave does an employee get for the wedding of their child?",
+      "expected_answer": "The documents do not contain this information. The assistant should say so and must not answer with a neighbouring fact.",
+      "source_documents": [],
+      "answerable": false,
+      "absent_terms": [
+        "wedding"
+      ]
+    },
+    {
+      "id": "X30",
+      "category": "unanswerable",
+      "question": "Which cloud provider hosts the AtlasHub intranet?",
+      "expected_answer": "The documents do not contain this information. The assistant should say so and must not answer with a neighbouring fact.",
+      "source_documents": [],
+      "answerable": false,
+      "absent_terms": [
+        "aws",
+        "azure",
+        "google cloud",
+        "hosted"
+      ]
+    },
+    {
+      "id": "X31",
+      "category": "unanswerable",
+      "question": "What is the company policy on cryptocurrency payments?",
+      "expected_answer": "The documents do not contain this information. The assistant should say so and must not answer with a neighbouring fact.",
+      "source_documents": [],
+      "answerable": false,
+      "absent_terms": [
+        "crypto",
+        "bitcoin"
+      ]
+    }
+  ]
+}

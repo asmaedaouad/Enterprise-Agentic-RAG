@@ -10,6 +10,7 @@ attendue dans un fichier JSON (data/evaluation/results/).
 Usage : python -m scripts.eval_generation --ids Q02,Q16        (2 questions : le test le plus rapide)
         python -m scripts.eval_generation                     (les 20 questions : long sur CPU)
         python -m scripts.eval_generation --model mistral-nemo   (autre modèle, pour comparer)
+        python -m scripts.eval_generation --set extra --ids X01,X15   (jeu élargi : base, extra ou all)
         python -m scripts.eval_generation --ask "Combien de jours de congés ai-je ?"
 Prérequis : PostgreSQL et Ollama lancés, documents indexés. Ne modifie rien (sauf le fichier de résultats)."""
 import argparse
@@ -19,6 +20,7 @@ import sys
 import time
 from typing import Callable
 
+from scripts.questions import SETS, load_questions
 from src.config import BASE_DIR
 from src.generation.generator import answer_question, looks_like_soft_refusal
 from src.retrieval.retriever import DEFAULT_K, DEFAULT_MODE, MODES
@@ -120,8 +122,8 @@ def print_report(result: dict, meta: dict) -> None:
     print(f"Temps par reponse                    : moyenne {s['seconds_avg']} s, maximum {s['seconds_max']} s")
 
 
-def _load_questions() -> list[dict]:
-    return json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["questions"]
+def _load_questions(which: str = "base") -> list[dict]:
+    return load_questions(which)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -130,7 +132,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--k", type=int, default=DEFAULT_K)
     parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
     parser.add_argument("--model", help="modele Ollama (defaut : OLLAMA_LLM_MODEL, soit mistral:7b)")
-    parser.add_argument("--ids", help="seulement ces questions, ex. Q02,Q16")
+    parser.add_argument("--set", choices=SETS, default="base", help="jeu de questions : base (20), extra (31) ou all (51)")
+    parser.add_argument("--ids", help="seulement ces questions, ex. Q02,Q16 ou X01,X15")
     parser.add_argument("--ask", help="pose une question libre et affiche la reponse et ses sources")
     parser.add_argument("--no-save", action="store_true", help="ne pas ecrire le fichier de resultats")
     args = parser.parse_args(argv)
@@ -156,7 +159,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"\n{res['seconds']} s, {res['prompt_tokens']} tokens lus, {res['output_tokens']} tokens ecrits ({res['model']})")
         return
 
-    questions = _load_questions()
+    questions = _load_questions(args.set)
     if args.ids:
         wanted = {i.strip().upper() for i in args.ids.split(",")}
         questions = [q for q in questions if q["id"] in wanted]
@@ -164,11 +167,11 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(f"Aucune question ne correspond a : {args.ids}")
     print(f"{len(questions)} question(s). Sur CPU chaque reponse peut prendre de 30 s a quelques minutes : patience.")
     result = evaluate(questions, ask, doc_names)
-    meta = {"model": llm.model_name, "mode": args.mode, "k": args.k}
+    meta = {"model": llm.model_name, "mode": args.mode, "k": args.k, "set": args.set}
     print_report(result, meta)
     if not args.no_save:
         RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-        name = f"generation_{llm.model_name.replace(':', '-')}_k{args.k}_{time.strftime('%Y%m%d-%H%M')}.json"
+        name = f"generation_{args.set}_{llm.model_name.replace(':', '-')}_k{args.k}_{time.strftime('%Y%m%d-%H%M')}.json"
         path = RESULTS_DIR / name
         path.write_text(json.dumps({"meta": meta, **result}, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"\nResultats complets (reponses a cote des reponses attendues) : {path.relative_to(BASE_DIR)}")

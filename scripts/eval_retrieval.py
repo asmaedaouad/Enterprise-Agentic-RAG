@@ -13,6 +13,7 @@ import json
 import sys
 from typing import Callable
 
+from scripts.questions import SETS, load_questions
 from src.config import BASE_DIR
 from src.retrieval.retriever import DEFAULT_K, DEFAULT_MODE, MODES
 
@@ -110,8 +111,8 @@ def print_comparison(a: dict, b: dict, label_a: str = "dense", label_b: str = "h
                   f"   {ra['question'][:50]}")
 
 
-def _load_questions() -> list[dict]:
-    return json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["questions"]
+def _load_questions(which: str = "base") -> list[dict]:
+    return load_questions(which)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -119,6 +120,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--k", type=int, default=DEFAULT_K)
     parser.add_argument("--ask", help="affiche les segments trouves pour une question libre")
     parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
+    parser.add_argument("--set", choices=SETS, default="base", help="jeu de questions : base (20), extra (31) ou all (51)")
     parser.add_argument("--compare", action="store_true", help="dense et hybrid cote a cote")
     args = parser.parse_args(argv)
 
@@ -134,7 +136,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{hit['score']:.2f}  {doc_names.get(hit['document_id'], '?')}  |  {hit['citation']}")
             print(f"      {hit['text'][:110].replace(chr(10), ' ')}...")
         return
-    questions = _load_questions()
+    questions = _load_questions(args.set)
     if args.compare:
         dense = evaluate(questions, lambda q, k: retrieve(q, k=k, mode="dense"), doc_names, k=args.k)
         hybrid = evaluate(questions, lambda q, k: retrieve(q, k=k, mode="hybrid"), doc_names, k=args.k)

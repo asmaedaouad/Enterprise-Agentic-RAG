@@ -1,0 +1,879 @@
+{
+  "meta": {
+    "created_at": "2026-12-22T03:43:58+0000",
+    "git_commit": "4abbc38d5bc63940502967fa6126e43d09edecc9",
+    "git_branch": "feature/enterprise-rag-development",
+    "python": "3.11.18",
+    "packages": {
+      "pandas": "3.1.2",
+      "openpyxl": "3.1.5",
+      "pdfplumber": "0.11.11",
+      "pytest": "9.2.0",
+      "python-dotenv": "1.2.4",
+      "fastapi": "0.165.1",
+      "uvicorn": "0.55.0",
+      "python-multipart": "0.0.34",
+      "psycopg": "3.3.9",
+      "python-docx": "1.2.0",
+      "httpx": "0.29.0",
+      "chromadb": "1.5.9"
+    },
+    "config": {
+      "embedding_backend": "ollama",
+      "ollama_url": "http://localhost:11434",
+      "ollama_embed_model": "bge-m3",
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "ollama_llm_model": "mistral:7b",
+      "llm_num_ctx": 4096,
+      "llm_max_tokens": 600,
+      "chroma_collection": "atlastech_chunks",
+      "auto_index": true
+    },
+    "prompt_sha256": "529720f6784e4c93ade6605c5ab9f9051765519599d7a7a2c1f0efcb5be161e4",
+    "datasets_sha256": {
+      "base": "81d3f3729be1d1f7ecab24193259227616d4c941673989f9e5f57faebdfe83be",
+      "extra": "106e4f570bbfd795ece554205223c91ec5b4e6bf1202c0c74b6c40a065ab697c"
+    },
+    "set": "base",
+    "k": 8,
+    "generation_rerun": false,
+    "generation_note": "La génération n'a pas été relancée pendant la Phase 0 ; les résumés des résultats enregistrés sont référencés ci-dessous."
+  },
+  "retrieval": {
+    "dense": {
+      "rows": [
+        {
+          "id": "Q01",
+          "category": "simple",
+          "question": "How many days of paid annual leave does a full-time employee receive each year?",
+          "answerable": true,
+          "expected": [
+            "02_Employee_Handbook.pdf"
+          ],
+          "found": [
+            "02_Employee_Handbook.pdf",
+            "employees.xlsx",
+            "03_HR_Procedures.pdf"
+          ],
+          "top_score": 0.7465,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q02",
+          "category": "simple",
+          "question": "What is the minimum password length at AtlasTech?",
+          "answerable": true,
+          "expected": [
+            "04_IT_Security_Policy.pdf"
+          ],
+          "found": [
+            "01_Company_Profile.pdf",
+            "02_Employee_Handbook.pdf",
+            "04_IT_Security_Policy.pdf",
+            "06_Project_Management_Guide.pdf"
+          ],
+          "top_score": 0.5516,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 3
+        },
+        {
+          "id": "Q03",
+          "category": "simple",
+          "question": "What is the maximum hotel rate per night for international business travel?",
+          "answerable": true,
+          "expected": [
+            "05_Finance_Expense_Policy.pdf"
+          ],
+          "found": [
+            "05_Finance_Expense_Policy.pdf",
+            "02_Employee_Handbook.pdf"
+          ],
+          "top_score": 0.6818,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q04",
+          "category": "simple",
+          "question": "How many days per week can an eligible employee work remotely?",
+          "answerable": true,
+          "expected": [
+            "02_Employee_Handbook.pdf"
+          ],
+          "found": [
+            "02_Employee_Handbook.pdf",
+            "03_HR_Procedures.pdf",
+            "employees.xlsx"
+          ],
+          "top_score": 0.7678,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q05",
+          "category": "simple",
+          "question": "Who are the sponsor and the project manager of Atlas Assist?",
+          "answerable": true,
+          "expected": [
+            "01_Company_Profile.pdf",
+            "Meeting_01_Project_Kickoff.pdf"
+          ],
+          "found": [
+            "projects.xlsx",
+            "01_Company_Profile.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "tasks.xlsx",
+            "Meeting_02_Project_Review.pdf"
+          ],
+          "top_score": 0.7309,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 2
+        },
+        {
+          "id": "Q06",
+          "category": "multi_document",
+          "question": "If Ravi Patel submits a request on 4 December 2026 for 5 consecutive days of leave starting 14 December 2026, does he have enough balance and does he meet the notice period?",
+          "answerable": true,
+          "expected": [
+            "02_Employee_Handbook.pdf",
+            "03_HR_Procedures.pdf",
+            "employees.xlsx"
+          ],
+          "found": [
+            "employees.xlsx",
+            "03_HR_Procedures.pdf",
+            "02_Employee_Handbook.pdf",
+            "05_Finance_Expense_Policy.pdf",
+            "Meeting_03_IT_Incident.pdf"
+          ],
+          "top_score": 0.5754,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q07",
+          "category": "multi_document",
+          "question": "Was change request CR-014-02 approved by the right people?",
+          "answerable": true,
+          "expected": [
+            "06_Project_Management_Guide.pdf",
+            "Meeting_02_Project_Review.pdf"
+          ],
+          "found": [
+            "Meeting_02_Project_Review.pdf",
+            "06_Project_Management_Guide.pdf",
+            "tasks.xlsx",
+            "Meeting_01_Project_Kickoff.pdf"
+          ],
+          "top_score": 0.5489,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q08",
+          "category": "multi_document",
+          "question": "Did the response to incident INC-2026-0412 meet the IT Security Policy's time targets?",
+          "answerable": true,
+          "expected": [
+            "04_IT_Security_Policy.pdf",
+            "Meeting_03_IT_Incident.pdf"
+          ],
+          "found": [
+            "tasks.xlsx",
+            "Meeting_03_IT_Incident.pdf",
+            "projects.xlsx"
+          ],
+          "top_score": 0.6235,
+          "recall": 0.5,
+          "all_found": false,
+          "first_rank": 2
+        },
+        {
+          "id": "Q09",
+          "category": "multi_document",
+          "question": "Why is the Client Portal Renewal project Red, and who must approve a change to its dates and budget?",
+          "answerable": true,
+          "expected": [
+            "06_Project_Management_Guide.pdf",
+            "projects.xlsx"
+          ],
+          "found": [
+            "projects.xlsx",
+            "tasks.xlsx",
+            "Meeting_02_Project_Review.pdf"
+          ],
+          "top_score": 0.6917,
+          "recall": 0.5,
+          "all_found": false,
+          "first_rank": 1
+        },
+        {
+          "id": "Q10",
+          "category": "multi_document",
+          "question": "Based on the November project review and the current task list, is Atlas Assist ready to start its pilot?",
+          "answerable": true,
+          "expected": [
+            "06_Project_Management_Guide.pdf",
+            "Meeting_02_Project_Review.pdf",
+            "tasks.xlsx"
+          ],
+          "found": [
+            "Meeting_02_Project_Review.pdf",
+            "tasks.xlsx",
+            "01_Company_Profile.pdf",
+            "projects.xlsx",
+            "Meeting_01_Project_Kickoff.pdf"
+          ],
+          "top_score": 0.6655,
+          "recall": 0.6666666666666666,
+          "all_found": false,
+          "first_rank": 1
+        },
+        {
+          "id": "Q11",
+          "category": "extraction_analysis",
+          "question": "As of 4 December 2026, which corrective actions from the phishing incident are not yet done?",
+          "answerable": true,
+          "expected": [
+            "Meeting_03_IT_Incident.pdf",
+            "tasks.xlsx"
+          ],
+          "found": [
+            "Meeting_03_IT_Incident.pdf",
+            "04_IT_Security_Policy.pdf",
+            "tasks.xlsx"
+          ],
+          "top_score": 0.5021,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q12",
+          "category": "extraction_analysis",
+          "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+          "answerable": true,
+          "expected": [
+            "projects.xlsx"
+          ],
+          "found": [
+            "projects.xlsx",
+            "Meeting_02_Project_Review.pdf",
+            "05_Finance_Expense_Policy.pdf"
+          ],
+          "top_score": 0.5441,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q13",
+          "category": "extraction_analysis",
+          "question": "Which tasks are overdue, and which completed tasks were finished late?",
+          "answerable": true,
+          "expected": [
+            "tasks.xlsx"
+          ],
+          "found": [
+            "tasks.xlsx",
+            "06_Project_Management_Guide.pdf"
+          ],
+          "top_score": 0.6329,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q14",
+          "category": "extraction_analysis",
+          "question": "In the phishing incident, how long passed between the credentials being submitted and the account being disabled?",
+          "answerable": true,
+          "expected": [
+            "Meeting_03_IT_Incident.pdf"
+          ],
+          "found": [
+            "Meeting_03_IT_Incident.pdf",
+            "04_IT_Security_Policy.pdf"
+          ],
+          "top_score": 0.6584,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q15",
+          "category": "extraction_analysis",
+          "question": "What share of the original Atlas Assist budget was contingency, and how does the EUR 8,000 increase compare with it?",
+          "answerable": true,
+          "expected": [
+            "Meeting_01_Project_Kickoff.pdf",
+            "Meeting_02_Project_Review.pdf"
+          ],
+          "found": [
+            "Meeting_02_Project_Review.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "projects.xlsx",
+            "01_Company_Profile.pdf",
+            "tasks.xlsx"
+          ],
+          "top_score": 0.6518,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q16",
+          "category": "unanswerable",
+          "question": "What percentage of salary does AtlasTech contribute to employee pensions?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "01_Company_Profile.pdf",
+            "02_Employee_Handbook.pdf",
+            "employees.xlsx",
+            "06_Project_Management_Guide.pdf"
+          ],
+          "top_score": 0.5554
+        },
+        {
+          "id": "Q17",
+          "category": "unanswerable",
+          "question": "Which large language model does Atlas Assist use?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "01_Company_Profile.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "Meeting_02_Project_Review.pdf",
+            "tasks.xlsx",
+            "projects.xlsx"
+          ],
+          "top_score": 0.6163
+        },
+        {
+          "id": "Q18",
+          "category": "unanswerable",
+          "question": "What is the name of the employee who entered their password on the phishing page?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "Meeting_03_IT_Incident.pdf",
+            "04_IT_Security_Policy.pdf",
+            "tasks.xlsx",
+            "employees.xlsx"
+          ],
+          "top_score": 0.6703
+        },
+        {
+          "id": "Q19",
+          "category": "unanswerable",
+          "question": "What is AtlasTech's revenue target for 2027?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "01_Company_Profile.pdf",
+            "06_Project_Management_Guide.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "projects.xlsx",
+            "employees.xlsx",
+            "02_Employee_Handbook.pdf"
+          ],
+          "top_score": 0.6198
+        },
+        {
+          "id": "Q20",
+          "category": "unanswerable",
+          "question": "Does AtlasTech reimburse employees for parking at the head office?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "02_Employee_Handbook.pdf",
+            "01_Company_Profile.pdf",
+            "employees.xlsx"
+          ],
+          "top_score": 0.5742
+        }
+      ],
+      "summary": {
+        "k": 8,
+        "n_answerable": 15,
+        "any_found": 15,
+        "all_found": 12,
+        "top1": 12,
+        "mrr": 0.8888888888888888,
+        "scores_answerable": [
+          0.7465,
+          0.5516,
+          0.6818,
+          0.7678,
+          0.7309,
+          0.5754,
+          0.5489,
+          0.6235,
+          0.6917,
+          0.6655,
+          0.5021,
+          0.5441,
+          0.6329,
+          0.6584,
+          0.6518
+        ],
+        "scores_unanswerable": [
+          0.5554,
+          0.6163,
+          0.6703,
+          0.6198,
+          0.5742
+        ]
+      }
+    },
+    "hybrid": {
+      "rows": [
+        {
+          "id": "Q01",
+          "category": "simple",
+          "question": "How many days of paid annual leave does a full-time employee receive each year?",
+          "answerable": true,
+          "expected": [
+            "02_Employee_Handbook.pdf"
+          ],
+          "found": [
+            "02_Employee_Handbook.pdf",
+            "employees.xlsx"
+          ],
+          "top_score": 0.7465,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q02",
+          "category": "simple",
+          "question": "What is the minimum password length at AtlasTech?",
+          "answerable": true,
+          "expected": [
+            "04_IT_Security_Policy.pdf"
+          ],
+          "found": [
+            "01_Company_Profile.pdf",
+            "02_Employee_Handbook.pdf",
+            "04_IT_Security_Policy.pdf",
+            "06_Project_Management_Guide.pdf"
+          ],
+          "top_score": 0.5308,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 3
+        },
+        {
+          "id": "Q03",
+          "category": "simple",
+          "question": "What is the maximum hotel rate per night for international business travel?",
+          "answerable": true,
+          "expected": [
+            "05_Finance_Expense_Policy.pdf"
+          ],
+          "found": [
+            "05_Finance_Expense_Policy.pdf",
+            "02_Employee_Handbook.pdf",
+            "04_IT_Security_Policy.pdf"
+          ],
+          "top_score": 0.6818,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q04",
+          "category": "simple",
+          "question": "How many days per week can an eligible employee work remotely?",
+          "answerable": true,
+          "expected": [
+            "02_Employee_Handbook.pdf"
+          ],
+          "found": [
+            "02_Employee_Handbook.pdf",
+            "employees.xlsx",
+            "03_HR_Procedures.pdf"
+          ],
+          "top_score": 0.7678,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q05",
+          "category": "simple",
+          "question": "Who are the sponsor and the project manager of Atlas Assist?",
+          "answerable": true,
+          "expected": [
+            "01_Company_Profile.pdf",
+            "Meeting_01_Project_Kickoff.pdf"
+          ],
+          "found": [
+            "01_Company_Profile.pdf",
+            "projects.xlsx",
+            "Meeting_01_Project_Kickoff.pdf",
+            "Meeting_02_Project_Review.pdf",
+            "tasks.xlsx"
+          ],
+          "top_score": 0.7063,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q06",
+          "category": "multi_document",
+          "question": "If Ravi Patel submits a request on 4 December 2026 for 5 consecutive days of leave starting 14 December 2026, does he have enough balance and does he meet the notice period?",
+          "answerable": true,
+          "expected": [
+            "02_Employee_Handbook.pdf",
+            "03_HR_Procedures.pdf",
+            "employees.xlsx"
+          ],
+          "found": [
+            "03_HR_Procedures.pdf",
+            "employees.xlsx",
+            "02_Employee_Handbook.pdf",
+            "tasks.xlsx"
+          ],
+          "top_score": 0.5703,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q07",
+          "category": "multi_document",
+          "question": "Was change request CR-014-02 approved by the right people?",
+          "answerable": true,
+          "expected": [
+            "06_Project_Management_Guide.pdf",
+            "Meeting_02_Project_Review.pdf"
+          ],
+          "found": [
+            "Meeting_02_Project_Review.pdf",
+            "06_Project_Management_Guide.pdf",
+            "tasks.xlsx",
+            "05_Finance_Expense_Policy.pdf",
+            "projects.xlsx"
+          ],
+          "top_score": 0.5489,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q08",
+          "category": "multi_document",
+          "question": "Did the response to incident INC-2026-0412 meet the IT Security Policy's time targets?",
+          "answerable": true,
+          "expected": [
+            "04_IT_Security_Policy.pdf",
+            "Meeting_03_IT_Incident.pdf"
+          ],
+          "found": [
+            "tasks.xlsx",
+            "Meeting_03_IT_Incident.pdf",
+            "projects.xlsx"
+          ],
+          "top_score": 0.6235,
+          "recall": 0.5,
+          "all_found": false,
+          "first_rank": 2
+        },
+        {
+          "id": "Q09",
+          "category": "multi_document",
+          "question": "Why is the Client Portal Renewal project Red, and who must approve a change to its dates and budget?",
+          "answerable": true,
+          "expected": [
+            "06_Project_Management_Guide.pdf",
+            "projects.xlsx"
+          ],
+          "found": [
+            "projects.xlsx",
+            "tasks.xlsx",
+            "06_Project_Management_Guide.pdf"
+          ],
+          "top_score": 0.6917,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q10",
+          "category": "multi_document",
+          "question": "Based on the November project review and the current task list, is Atlas Assist ready to start its pilot?",
+          "answerable": true,
+          "expected": [
+            "06_Project_Management_Guide.pdf",
+            "Meeting_02_Project_Review.pdf",
+            "tasks.xlsx"
+          ],
+          "found": [
+            "Meeting_02_Project_Review.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "tasks.xlsx",
+            "01_Company_Profile.pdf"
+          ],
+          "top_score": 0.6655,
+          "recall": 0.6666666666666666,
+          "all_found": false,
+          "first_rank": 1
+        },
+        {
+          "id": "Q11",
+          "category": "extraction_analysis",
+          "question": "As of 4 December 2026, which corrective actions from the phishing incident are not yet done?",
+          "answerable": true,
+          "expected": [
+            "Meeting_03_IT_Incident.pdf",
+            "tasks.xlsx"
+          ],
+          "found": [
+            "Meeting_03_IT_Incident.pdf",
+            "04_IT_Security_Policy.pdf",
+            "tasks.xlsx"
+          ],
+          "top_score": 0.489,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q12",
+          "category": "extraction_analysis",
+          "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+          "answerable": true,
+          "expected": [
+            "projects.xlsx"
+          ],
+          "found": [
+            "projects.xlsx",
+            "05_Finance_Expense_Policy.pdf"
+          ],
+          "top_score": 0.5441,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q13",
+          "category": "extraction_analysis",
+          "question": "Which tasks are overdue, and which completed tasks were finished late?",
+          "answerable": true,
+          "expected": [
+            "tasks.xlsx"
+          ],
+          "found": [
+            "tasks.xlsx"
+          ],
+          "top_score": 0.5825,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q14",
+          "category": "extraction_analysis",
+          "question": "In the phishing incident, how long passed between the credentials being submitted and the account being disabled?",
+          "answerable": true,
+          "expected": [
+            "Meeting_03_IT_Incident.pdf"
+          ],
+          "found": [
+            "Meeting_03_IT_Incident.pdf",
+            "04_IT_Security_Policy.pdf"
+          ],
+          "top_score": 0.6584,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q15",
+          "category": "extraction_analysis",
+          "question": "What share of the original Atlas Assist budget was contingency, and how does the EUR 8,000 increase compare with it?",
+          "answerable": true,
+          "expected": [
+            "Meeting_01_Project_Kickoff.pdf",
+            "Meeting_02_Project_Review.pdf"
+          ],
+          "found": [
+            "Meeting_02_Project_Review.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "projects.xlsx",
+            "06_Project_Management_Guide.pdf"
+          ],
+          "top_score": 0.6518,
+          "recall": 1.0,
+          "all_found": true,
+          "first_rank": 1
+        },
+        {
+          "id": "Q16",
+          "category": "unanswerable",
+          "question": "What percentage of salary does AtlasTech contribute to employee pensions?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "02_Employee_Handbook.pdf",
+            "01_Company_Profile.pdf",
+            "employees.xlsx"
+          ],
+          "top_score": 0.5478
+        },
+        {
+          "id": "Q17",
+          "category": "unanswerable",
+          "question": "Which large language model does Atlas Assist use?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "01_Company_Profile.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "Meeting_02_Project_Review.pdf",
+            "03_HR_Procedures.pdf"
+          ],
+          "top_score": 0.6163
+        },
+        {
+          "id": "Q18",
+          "category": "unanswerable",
+          "question": "What is the name of the employee who entered their password on the phishing page?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "Meeting_03_IT_Incident.pdf",
+            "04_IT_Security_Policy.pdf",
+            "tasks.xlsx"
+          ],
+          "top_score": 0.6703
+        },
+        {
+          "id": "Q19",
+          "category": "unanswerable",
+          "question": "What is AtlasTech's revenue target for 2027?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "01_Company_Profile.pdf",
+            "Meeting_01_Project_Kickoff.pdf",
+            "Meeting_02_Project_Review.pdf",
+            "projects.xlsx"
+          ],
+          "top_score": 0.6198
+        },
+        {
+          "id": "Q20",
+          "category": "unanswerable",
+          "question": "Does AtlasTech reimburse employees for parking at the head office?",
+          "answerable": false,
+          "expected": [],
+          "found": [
+            "employees.xlsx",
+            "02_Employee_Handbook.pdf",
+            "01_Company_Profile.pdf"
+          ],
+          "top_score": 0.5455
+        }
+      ],
+      "summary": {
+        "k": 8,
+        "n_answerable": 15,
+        "any_found": 15,
+        "all_found": 13,
+        "top1": 13,
+        "mrr": 0.9222222222222222,
+        "scores_answerable": [
+          0.7465,
+          0.5308,
+          0.6818,
+          0.7678,
+          0.7063,
+          0.5703,
+          0.5489,
+          0.6235,
+          0.6917,
+          0.6655,
+          0.489,
+          0.5441,
+          0.5825,
+          0.6584,
+          0.6518
+        ],
+        "scores_unanswerable": [
+          0.5478,
+          0.6163,
+          0.6703,
+          0.6198,
+          0.5455
+        ]
+      }
+    }
+  },
+  "existing_generation_results": [
+    {
+      "file": "data\\evaluation\\results\\generation_mistral-7b_k8_20261220-1015.json",
+      "sha256": "8e6b5e5294a2400e534fbf87b1308fd9777f47e35f01c47dc8bc8a90581a33f9",
+      "meta": {
+        "model": "mistral:7b",
+        "mode": "hybrid",
+        "k": 8
+      },
+      "summary": {
+        "n_answerable": 15,
+        "n_unanswerable": 5,
+        "wrongly_refused": 1,
+        "with_citation": 14,
+        "cited_any": 14,
+        "cited_all": 7,
+        "numbers_found": 29,
+        "numbers_expected": 77,
+        "refused_ok": 4,
+        "soft_refusal": 0,
+        "invented": 1,
+        "invalid_citations": 0,
+        "context_full": 0,
+        "seconds_avg": 161.3,
+        "seconds_max": 312.6
+      }
+    },
+    {
+      "file": "data\\evaluation\\results\\generation_mistral-7b_k8_20261220-1128.json",
+      "sha256": "99239eeea69653dc9299377b2b7a4599d7a029fa9b8cba9336b498b82db9ccf5",
+      "meta": {
+        "model": "mistral:7b",
+        "mode": "hybrid",
+        "k": 8
+      },
+      "summary": {
+        "n_answerable": 4,
+        "n_unanswerable": 5,
+        "wrongly_refused": 0,
+        "with_citation": 4,
+        "cited_any": 4,
+        "cited_all": 4,
+        "numbers_found": 4,
+        "numbers_expected": 5,
+        "refused_ok": 4,
+        "soft_refusal": 0,
+        "invented": 1,
+        "invalid_citations": 0,
+        "context_full": 0,
+        "seconds_avg": 132.0,
+        "seconds_max": 208.4
+      }
+    }
+  ]
+}

@@ -1,528 +1,599 @@
-# AtlasTech Enterprise Agentic RAG : vue d'ensemble
+# AtlasTech Enterprise Agentic RAG
 
-Assistant interne qui répond aux questions des employés d'**AtlasTech** à partir de ses documents (PDF et Excel), en
-citant ses sources. Tout tourne **en local** (Ollama, Chroma, PostgreSQL) : aucun document ne part vers un service externe.
+Assistant interne qui répond aux questions des employés d'**AtlasTech** à partir de leurs documents (PDF et Excel), avec des réponses citées et tracées.
 
-```
-PARTIE OFFLINE (phases 1 à 3, une fois par document)
-  document -> validation -> PostgreSQL + fichier -> extraction -> nettoyage -> découpage -> embeddings (bge-m3) -> index Chroma
-
-PARTIE ONLINE (à chaque question)
-  question -> vérification (étape 0) -> recherche des passages (étape 1) -> prompt + modèle local mistral:7b (étape 2) -> réponse + sources
-```
-
-| Partie | Où la lire dans ce fichier | Code |
-|---|---|---|
-| Phase 1 : réception et classement des documents | « Phase 1 » | `src/document_management/` |
-| Phase 2 : extraction, découpage, embeddings, index | « Phase 2 », « Index vectoriel (Chroma) » | `src/ingestion/` |
-| Phase 3 : l'upload alimente l'index | « Phase 3, étape 7 » | `src/ingestion/pipeline.py` |
-| **Online, étapes 0 à 2 : question, recherche, génération** | « Partie online » (en bas) | `src/retrieval/`, `src/generation/` |
-
-Pour reprendre le projet à la frontière entre les deux parties, lire d'abord « Ce que la partie offline fournit à la partie online ».
+Tout fonctionne **en local** : Ollama, Chroma et PostgreSQL. Aucun document ne part vers un service externe.
 
 ---
 
-# AtlasTech Enterprise Agentic RAG : Phase 1, gestion documentaire
+## Sommaire
 
-Cette phase permet d'envoyer des documents à l'application, de les valider, de les classer et de les enregistrer
-(fichier dans `storage/`, informations dans PostgreSQL). Rien d'autre n'est développé pour l'instant.
+1. [Démarrage rapide](#1-démarrage-rapide)
+2. [Architecture et flux](#2-architecture-et-flux)
+3. [Fonctionnalités par phase](#3-fonctionnalités-par-phase)
+4. [Utilisation de l'application](#4-utilisation-de-lapplication)
+5. [API HTTP](#5-api-http)
+6. [Détail des phases](#6-détail-des-phases)
+7. [Évaluation](#7-évaluation)
+8. [Tests et qualité](#8-tests-et-qualité)
+9. [Limites connues et travail restant](#9-limites-connues-et-travail-restant)
+10. [Structure du projet](#10-structure-du-projet)
+11. [Configuration](#11-configuration)
 
-## Installation
+---
 
-Prérequis : **Miniconda** (https://docs.anaconda.com/miniconda/install/) et **Docker Desktop**.
-Sous Windows, utiliser **Miniconda Prompt** (ou Anaconda Prompt) si `conda` n'est pas reconnu dans PowerShell.
+## 1. Démarrage rapide
 
-```
+### Prérequis
+
+- **Miniconda** (ou Anaconda) — <https://docs.anaconda.com/miniconda/install/>
+- **Docker Desktop** — pour PostgreSQL
+- **Ollama** — <https://ollama.com>
+
+Sous Windows, utiliser **Miniconda Prompt** si `conda` n'est pas reconnu dans PowerShell.
+
+### Installation
+
+```bash
 conda create -n atlastech python=3.11 -y
 conda activate atlastech
 python -m pip install -r requirements.txt
+ollama pull bge-m3       # embeddings, environ 1,2 Go
+ollama pull mistral:7b   # génération, environ 4,4 Go
+cp .env.example .env     # optionnel — Windows : copy .env.example .env
 ```
 
-Le fichier `.env` est déjà configuré (`DATABASE_URL`, port 5433). Il n'y a rien à copier.
+Le fichier `.env` est ignoré par Git. Sans `.env`, les valeurs par défaut de `src/config.py` correspondent à `docker-compose.yml`.
 
-## Lancer
+### Lancer l'application
 
+```bash
+docker compose up -d                              # PostgreSQL sur le port 5433
+ollama serve                                      # ou ouvrir l'application Ollama
+python -m uvicorn src.main:app --reload           # API sur http://127.0.0.1:8000
 ```
-docker compose up -d                                   # PostgreSQL (port 5433)
-python -m uvicorn src.main:app --reload                # API : http://127.0.0.1:8000/docs
-python -m scripts.import_existing                      # optionnel : importe data/documents/
-```
-La table `documents` est créée automatiquement au démarrage de l'API.
 
-## Tester dans Postman
+Puis créer une clé utilisateur et ouvrir l'interface web :
+
+```bash
+python -m scripts.manage_users create alice --role admin
+# La clé atk_... s'affiche une seule fois.
+# Ouvrir http://127.0.0.1:8000/ et saisir la clé.
+```
+
+### Indexer les documents d'exemple
+
+Le corpus de démonstration contient 9 PDF (`data/documents/`) et 3 classeurs Excel (`data/structured_data/`).
+
+```bash
+python -m scripts.import_existing --index
+```
+
+Les PDF sont importés et indexés automatiquement. Les fichiers Excel ne passent pas par `import_existing` : les envoyer avec `POST /documents/upload`.
+
+Vérifier l'état des documents :
+
+```bash
+curl -H "X-API-Key: VOTRE_CLE" http://127.0.0.1:8000/documents?status=indexed
+python -m scripts.reconcile_index
+```
+
+---
+
+## 2. Architecture et flux
+
+```text
+PARTIE OFFLINE (une fois par document)
+  document -> validation -> PostgreSQL + fichier
+           -> extraction -> nettoyage -> découpage
+           -> embeddings (bge-m3) -> index Chroma
+
+PARTIE ONLINE (à chaque question)
+  question -> vérification (étape 0)
+           -> agent déterministe
+                -> outil Excel exact (si nécessaire)
+                -> recherche hybride des passages (si nécessaire)
+           -> faits vérifiés + passages numérotés
+           -> modèle local mistral:7b (étape 2)
+           -> vérification des citations et du grounding (Phase 5B)
+           -> réponse + sources + avertissements
+```
+
+| Élément | Technologie | Rôle |
+|---|---|---|
+| Base relationnelle | PostgreSQL 16 (port 5433) | Documents, utilisateurs et clés API, conversations, messages |
+| Index vectoriel | Chroma (`storage/chroma/`) | Vecteurs et métadonnées des segments |
+| Embeddings | Ollama + `bge-m3` (1024 dimensions) | Vectorisation multilingue des documents et des questions |
+| Génération | Ollama + `mistral:7b`, température 0 | Rédaction de la réponse à partir des faits et passages |
+| Outil structuré | pandas / openpyxl, sans LLM | Calculs exacts et recherches dans les classeurs Excel |
+| Interface | FastAPI + HTML/CSS/JS sans build | API et interface web |
+
+---
+
+## 3. Fonctionnalités par phase
+
+| Phase | Fonctionnalité | Code | État |
+|---|---|---|---|
+| Phase 1 | Réception, validation, classification et stockage des documents | `src/document_management/` | Fait |
+| Phase 2 | Extraction PDF/Excel, nettoyage, découpage, embeddings, index Chroma | `src/ingestion/` | Fait |
+| Phase 3 | Upload automatiquement indexé + outil Excel déterministe | `src/ingestion/pipeline.py`, `src/tools/` | Fait |
+| Online 0-2 | Vérification de la question, retrieval hybride, génération citée | `src/retrieval/`, `src/generation/` | Fait |
+| Phase 4 | Agent déterministe : outil Excel, retrieval ou les deux | `src/agent/` | Fait |
+| Phase 5A | Authentification par clé API et ACL par catégorie | `src/auth/`, `src/main.py` | Fait |
+| Phase 5B | Vérification déterministe des citations, nombres et entités | `src/generation/verification.py` | Fait |
+| Frontend | Chat, conversations multiples, suivi, citations, authentification | `frontend/`, `src/conversations/` | Fait |
+| Évaluation essentielle | Recall@5, MRR@5, RAGAS, citations, abstention, temps | `scripts/eval_essential.py` | Préparé, pas exécuté |
+
+---
+
+## 4. Utilisation de l'application
+
+### Interface web
+
+L'interface est servie par la même API FastAPI : `GET /` redirige vers `/app/`. Les fichiers de `frontend/` sont en HTML, CSS et JavaScript sans dépendance externe.
+
+| Fonction | Comportement |
+|---|---|
+| Connexion | Saisie de la clé API, vérifiée par `GET /auth/me`. La clé est gardée dans `sessionStorage`, ou `localStorage` si « Mémoriser » est coché. |
+| Conversations | Création, sélection, renommage et suppression dans la barre latérale. Chaque utilisateur ne voit que ses conversations. |
+| Questions de suivi | L'historique récent est transmis à l'agent. Le contexte est marqué **NON preuve** : seuls les passages et faits retrouvés pour la question courante produisent les citations. |
+| Citations | Chaque numéro `[n]` est cliquable et met en évidence la carte source correspondante (citation, type, extrait, lignes Excel). |
+| Catégories | Le sélecteur ne propose que les catégories autorisées pour le rôle. Une catégorie interdite renvoie `403`. |
+| Erreurs | En cas d'erreur `403`, `422` ou `5xx`, la question revient dans le champ avec le message et la référence de requête. Aucun message n'est enregistré. |
+
+Limites de l'interface : pas de streaming (la réponse arrive à la fin), pas de rendu Markdown, interface en français uniquement, pas encore d'écran d'upload ou de gestion des documents.
+
+### Gestion des utilisateurs et des clés
+
+```bash
+python -m scripts.manage_users create alice --role hr
+python -m scripts.manage_users create bob --role finance --categories Finance,Projects,General
+python -m scripts.manage_users list
+python -m scripts.manage_users disable alice   # enable / rotate / delete
+```
+
+| Rôle | Catégories autorisées par défaut |
+|---|---|
+| `admin` | HR, IT, Finance, Projects, General |
+| `hr` | HR, General |
+| `finance` | Finance, Projects, General |
+| `it` | IT, General |
+| `employee` | General |
+
+La liste réellement appliquée est stockée par utilisateur dans `allowed_categories`. Une clé est affichée une seule fois ; seule son empreinte PBKDF2 est stockée.
+
+---
+
+## 5. API HTTP
+
+Toutes les routes exigent l'en-tête `X-API-Key` (sauf `/` et `/app/`). Les erreurs utilisent le format `{"detail": {"code": "...", "message": "...", "request_id": "..."}}` avec l'en-tête `X-Request-ID`.
+
+### Documents
 
 | Action | Requête |
 |---|---|
-| Envoyer un document | `POST http://127.0.0.1:8000/documents/upload` : Body > form-data, clé `file` (type File) |
-| Lister | `GET /documents` (filtres : `?category=HR`, `?status=stored`) |
+| Envoyer un document | `POST /documents/upload` — form-data, clé `file` |
+| Lister | `GET /documents` — filtres `?category=HR`, `?status=indexed` |
 | Voir un document | `GET /documents/{document_id}` |
-| Corriger la classification | `PATCH /documents/{document_id}` : Body > raw > JSON, ex. `{"category": "Finance", "version": "2.0"}` |
+| Corriger la classification | `PATCH /documents/{document_id}` — ex. `{"category": "Finance", "version": "2.0"}` |
+| Réindexer | `POST /documents/{document_id}/index` |
 | Supprimer | `DELETE /documents/{document_id}` |
 
-Codes de réponse : 201 ajouté, 400 fichier vide, 409 doublon, 413 trop gros, 415 format refusé, 422 fichier corrompu.
+Codes d'upload : `201` ajouté, `400` fichier vide, `409` doublon, `413` trop gros, `415` format refusé, `422` fichier corrompu.
 
-Voir les données dans PostgreSQL :
+Formats acceptés à l'upload : PDF, DOCX, TXT, XLSX, CSV (20 Mo maximum). Seuls **PDF et XLSX** sont indexés ; les autres formats sont stockés avec `status = failed` et un message clair.
+
+### Question / réponse
+
+```http
+POST /ask
+Content-Type: application/json
+X-API-Key: VOTRE_CLE
+
+{"question": "Combien de jours de congés ai-je par an ?", "k": 8, "mode": "hybrid", "category": null, "debug": false}
 ```
-docker exec -it atlastech_postgres psql -U atlastech -d atlastech -c "SELECT original_filename, title, category, version, status FROM documents;"
-```
 
-Tests automatiques (sans Docker) :
-```
-python -m pytest tests/test_document_management.py tests/test_upload_api.py -v
-```
-
-## Ce qui a été fait, et comment
-
-Pour chaque fichier envoyé, `src/document_management/upload.py` exécute ces 9 étapes dans l'ordre :
-
-| # | Étape | Comment (fichier) |
+| Champ | Défaut | Rôle |
 |---|---|---|
-| 1 | Upload | `POST /documents/upload` reçoit le fichier (`src/main.py`) |
-| 2 | Validation | Format accepté (PDF, DOCX, TXT, XLSX, CSV), 20 Mo maximum, fichier non vide, fichier qui s'ouvre vraiment (`validation.py`) |
-| 3 | Doublons | Calcul du SHA-256 ; si le hash existe déjà en base, refus avec 409 (`metadata.py`, `db.py`) |
-| 4 | Identifiant | UUID généré automatiquement (`metadata.py`) |
-| 5 | Métadonnées | Titre (propriétés du fichier, sinon nom), version ("Version 4.0"), date ("Effective 1 January 2026"), type (Handbook, Policy...) (`metadata.py`) |
-| 6 | Classification | Préfixe du nom (`HR_`, `IT_`, `FIN_`, `PROJ_`, `GEN_`), sinon analyse du contenu par mots-clés, sinon `General`. Correction manuelle avec `PATCH` (`categorization.py`) |
-| 7 | Stockage | Original enregistré sous `storage/documents/originals/<uuid>.<ext>` |
-| 8 | PostgreSQL | Métadonnées enregistrées dans la table `documents` avec `status = stored` (`db.py`, `database/init.sql`) |
-| 9 | Prêt | `stored` = document validé, prêt pour l'étape suivante |
+| `question` | requis | Question validée (nettoyage, vide, longueur, contenu, question trop vague) |
+| `k` | `8` | Nombre de passages, borné de `1` à `20` |
+| `mode` | `hybrid` | `dense` ou `hybrid` |
+| `category` | `null` | Filtre optionnel : `HR`, `IT`, `Finance`, `Projects` ou `General` |
+| `debug` | `false` | Ajoute `debug.plan`, `debug.tool_results`, `debug.raw` et `debug.passages` |
 
-Le dossier `originals/` sépare les fichiers d'origine, jamais modifiés, de ce qui sera produit plus tard à partir d'eux.
-Le nom technique du fichier est son UUID : deux fichiers avec le même nom ne se mélangent jamais.
+La réponse contient `answer`, `refused`, `sources`, `warnings`, `verification`, `tools_used`, `model`, `seconds`, `prompt_tokens`, `output_tokens` et `request_id`. Les erreurs sont documentées dans le tableau ci-dessous.
 
-Catégories : HR, IT, Finance, Projects, General. Statuts prévus : `stored`, `processing`, `indexed`, `failed`.
+| Cas | Statut | Code |
+|---|---|---|
+| Clé absente ou invalide | `401` | `missing_api_key`, `invalid_api_key` |
+| Catégorie interdite au rôle | `403` | `forbidden_category` |
+| Question refusée | `422` | `empty`, `too_short`, `too_long`, `no_content`, `too_vague` |
+| Requête invalide | `422` | `validation_error` |
+| Délai embeddings / LLM dépassé | `504` | `embedding_timeout`, `llm_timeout` |
+| Erreur embeddings / LLM / index | `503` | `embedding_error`, `llm_error`, `index_mismatch` |
+| Auth indisponible | `503` | `auth_unavailable` |
+| Erreur inattendue | `500` | `internal_error` |
 
-## Structure
+### Conversations
 
-```
-data/                       documents d'exemple (import optionnel), données structurées, évaluation
-database/init.sql           table documents
-scripts/import_existing.py  importe data/documents/ dans l'application
-src/main.py                 API (routes)
-src/config.py               configuration
-src/document_management/    validation, métadonnées, catégorisation, upload, base de données
-storage/documents/          fichiers stockés (originals/ créé automatiquement)
-tests/                      tests de cette phase et vérification du dataset
-docker-compose.yml          PostgreSQL
-```
+| Action | Requête |
+|---|---|
+| Lister ses conversations | `GET /conversations` |
+| Créer une conversation | `POST /conversations` |
+| Lire une conversation | `GET /conversations/{id}` |
+| Renommer | `PATCH /conversations/{id}` — `{"title": "..."}` |
+| Supprimer | `DELETE /conversations/{id}` |
+| Envoyer un message | `POST /conversations/{id}/messages` — `{"question": "..."}` |
+
+La conversation d'un autre utilisateur renvoie `404`.
 
 ---
 
----
+## 6. Détail des phases
 
-# Phase 2 : préparation des documents pour le RAG
+### Partie offline
 
-Cette phase transforme les documents enregistrés en phase 1 (**PDF et Excel**) en **segments vectorisés**, prêts à être
-indexés puis recherchés. Étapes développées : extraction, nettoyage, découpage, embeddings. Le stockage des vecteurs
-(index) et la recherche ne sont pas encore développés.
+#### Phase 1 — Gestion documentaire
 
-```
-PDF   -> extraction page par page -> nettoyage -> découpage -> embeddings
-Excel -> une phrase par ligne     ----------------^ (mêmes étapes)
-```
+Chaque fichier envoyé passe par 9 étapes dans `src/document_management/upload.py` :
 
-## Installation (en plus de la phase 1)
+1. Upload par `POST /documents/upload`.
+2. Validation : format, taille maximale (20 Mo), fichier non vide et lisible.
+3. Doublon : refus `409` si le SHA-256 existe déjà.
+4. Identifiant : UUID généré automatiquement.
+5. Métadonnées : titre, version, date, type.
+6. Classification : préfixe du nom (`HR_`, `IT_`, `FIN_`, `PROJ_`, `GEN_`), sinon mots-clés du contenu, sinon `General`. Correction possible par `PATCH`.
+7. Stockage : fichier original dans `storage/documents/originals/<uuid>.<ext>`.
+8. PostgreSQL : métadonnées dans la table `documents`, `status = stored`.
+9. Document prêt pour l'indexation.
 
-Prérequis : **Ollama** (https://ollama.com). Puis :
+Le stockage par UUID évite tout mélange entre deux fichiers du même nom. Les originaux ne sont jamais modifiés.
 
-```
-ollama pull bge-m3                            # modèle d'embeddings (environ 1,2 Go, une seule fois)
-conda activate atlastech
-python -m pip install -r requirements.txt
-```
+#### Phase 2 — Préparation et index
 
-Réglages optionnels dans `.env` : `EMBEDDING_BACKEND` (`ollama` par défaut), `OLLAMA_URL`, `OLLAMA_EMBED_MODEL`.
-
-## Ce qui a été fait, et comment (`src/ingestion/`)
-
-| # | Étape | Comment (fichier) |
+| Étape | Traitement | Fichier |
 |---|---|---|
-| 1 | Extraction PDF | Texte de chaque page avec son numéro ; un titre est repéré quand la police est grasse et plus grande que le texte (niveau 1 : titre du document, niveau 2 : section) (`extraction.py`) |
-| 1b | Extraction Excel | Une feuille = une « page » ; chaque ligne du tableau devient une phrase autonome `[Feuille] Colonne: valeur; ...` ; la feuille « Notes » donne des lignes `clé: valeur` (`extraction_excel.py`) |
-| 2 | Nettoyage (PDF) | Suppression des en-têtes et pieds de page répétés (détectés par position), puces `(cid:127)` remplacées, espaces normalisés (`cleaning.py`) |
-| 3 | Découpage | Segments de 400 tokens environ (500 au maximum), 15 % de chevauchement, coupés aux limites de sections. Excel : 250 tokens, sans chevauchement. Chaque segment garde document, titre, section, pages, type de source (`chunking.py`) |
-| 3b | Point d'entrée | `build_chunks(chemin, document_id, titre)` choisit l'extracteur selon l'extension (`loader.py`) |
-| 4 | Embeddings | Modèle `bge-m3` servi par Ollama, vecteurs de **1024** nombres normalisés (`embeddings.py`) |
+| Extraction PDF | Texte page par page, titres repérés par police grasse et taille | `extraction.py` |
+| Extraction Excel | Une feuille = une page ; une ligne = une phrase autonome avec noms de colonnes | `extraction_excel.py` |
+| Nettoyage | En-têtes et pieds de page répétés retirés, caractères parasites remplacés | `cleaning.py` |
+| Découpage | PDF : segments d'environ 400 tokens (500 max), 15 % de chevauchement, coupés aux sections. Excel : 250 tokens, sans chevauchement | `chunking.py` |
+| Embeddings | `bge-m3` via Ollama, vecteurs normalisés de 1024 dimensions | `embeddings.py` |
+| Index Chroma | `upsert`, similarité cosinus, filtres `category` et `document_id`, contrôle du modèle d'embeddings | `indexing.py` |
 
-Chaque segment fournit :
-- `citation` : la source à afficher avec une réponse, par exemple `Employee Handbook, p. 3, 11. Annual leave`, ou `projects, feuille Projects` pour un Excel ;
-- `embedding_text` : le texte envoyé au modèle (titre du document + texte), pour retrouver les questions qui citent le document. Le texte stocké reste inchangé.
+Chaque segment conserve : document, titre, section, pages, catégorie, type de source, `citation` et `embedding_text`.
 
-### Pourquoi ces choix
+Changer de modèle d'embeddings impose de supprimer l'index (`storage/chroma/`) et de tout réindexer : l'index refuse de mélanger deux modèles (`IndexMismatchError`).
 
-- **Page et section conservées** : la réponse finale doit citer sa source.
-- **Nettoyage des en-têtes et pieds de page** : répétés sur chaque page, ils pollueraient la recherche.
-- **Découpage par sections** : un segment ne mélange jamais deux sujets. Les sections de ces PDF étant courtes, beaucoup de segments font moins de 300 tokens : c'est voulu, pour des citations précises.
-- **Chevauchement de 15 %** (PDF) : une idée coupée entre deux segments reste compréhensible.
-- **Excel en phrases autonomes** : chaque ligne porte ses noms de colonnes, donc un segment se comprend seul.
-- **Ollama et `bge-m3`** : multilingue (documents en anglais, questions possibles en français), local, sans clé d'API et sans envoyer les documents à un service externe. Sur ce poste Windows, la stratégie de contrôle d'application bloquait les bibliothèques compilées de `sentence-transformers` (`regex`, `scikit-learn`) ; Ollama est une application à part, donc le problème ne se pose pas. `sentence-transformers` reste disponible avec `EMBEDDING_BACKEND=sentence-transformers`.
-- **Le même modèle pour les segments et les questions** : deux modèles donnent des vecteurs incomparables, sans erreur visible. En changeant de modèle, supprimer l'index (`storage/chroma/`) et tout réindexer.
+#### Phase 3 — Upload indexé et indexation sûre
 
-## Utilisation
+- Un upload PDF/XLSX déclenche une tâche de fond : `processing` -> `indexed` (avec `chunk_count`) ou `failed` (avec `index_error`).
+- `POST /documents/{id}/index` réindexe un document, sans doublon.
+- `PATCH` de catégorie met à jour Chroma sans recalculer les vecteurs ; `PATCH` de titre réindexe.
+- `DELETE` retire Chroma, PostgreSQL et le fichier. Si Chroma échoue, rien n'est supprimé.
+- **Réindexation sûre** : les nouveaux vecteurs sont calculés avant toute écriture, avec des identifiants propres à la tentative. Les anciens segments restent en place jusqu'à la mise à jour PostgreSQL, puis sont supprimés. Un échec nettoie seulement les nouveaux segments.
+- Un verrou par document (`RLock`) sérialise les opérations dans un même processus API. Il n'est pas partagé entre plusieurs workers.
+- `python -m scripts.reconcile_index` compare PostgreSQL et Chroma en lecture seule (code de sortie 0 si cohérent, 1 sinon).
 
-```python
-from src.ingestion.loader import build_chunks
-from src.ingestion.embeddings import embed_chunks, get_embedder
+Réglage : `AUTO_INDEX=false` dans `.env` désactive l'indexation automatique.
 
-chunks = build_chunks("data/documents/hr/02_Employee_Handbook.pdf", document_id="test", title="Employee Handbook")
-vecteurs = embed_chunks(chunks)                                  # un vecteur par segment
-question = get_embedder().embed_query("How many days of annual leave do I get?")
-print(chunks[0].citation)
-```
+### Partie online
 
-## Tester
+#### Étape 0 — Vérification de la question
 
-Tests automatiques (sans Docker, sans Ollama : les appels sont simulés) :
-```
-python -m pytest tests/test_ingestion_extraction.py tests/test_ingestion_chunking.py tests/test_ingestion_excel.py tests/test_ingestion_embeddings.py -v
-```
+La question est contrôlée avant tout appel d'embeddings (`src/retrieval/query.py`) :
 
-Voir les segments tels qu'ils seront indexés :
-```
-python -c "from src.ingestion.loader import build_chunks; [print(c.citation, '|', c.n_tokens, 'tokens') for c in build_chunks('data/documents/hr/02_Employee_Handbook.pdf', 'test', 'Employee Handbook')[:8]]"
-```
-
-Tester les embeddings (Ollama lancé et `bge-m3` installé) :
-```
-python -c "from src.ingestion.embeddings import get_embedder; e=get_embedder(); v=e.embed_passages(['Full-time employees receive 24 working days of paid annual leave per year.','Passwords must be at least 14 characters long.']); q=e.embed_query('How many vacation days do I get?'); print(len(v[0]), [round(sum(a*b for a,b in zip(q,x)),2) for x in v])"
-```
-
-Résultat obtenu : `1024 [0.62, 0.49]`. Test sur trois questions et trois phrases (la bonne phrase est toujours en tête) :
-
-| Question | Phrase retrouvée | Score (suivant) |
+| Contrôle | Exemple refusé | Code |
 |---|---|---|
-| How many vacation days do I get? | congés annuels (24 working days) | 0.62 (0.53) |
-| Combien de jours de congés ai-je ? | congés annuels (24 working days) | 0.60 (0.51) |
-| How long must my password be? | mots de passe (14 characters) | 0.81 (0.52) |
+| Vide après nettoyage | `""`, `"   "` | `empty` |
+| Moins de 3 caractères | `"ab"` | `too_short` |
+| Plus de 1000 caractères | texte collé en entier | `too_long` |
+| Moins de 2 lettres | `"???"`, `"12345"` | `no_content` |
+| Seulement mots vides ou pronoms | `"et pour lui ?"`, `"Bonjour"` | `too_vague` |
 
-La question en français retrouve la phrase en anglais : le modèle est bien multilingue. Les scores de `bge-m3` sont resserrés (une phrase sans rapport atteint 0.44 à 0.53) : seul le **classement** est interprétable. Un seuil de refus (« je ne sais pas ») devra être calibré sur `data/evaluation/questions_answers.json`. Ce test ne porte que sur trois phrases : la qualité sur l'ensemble des documents sera validée avec l'index.
+Les identifiants seuls (`CR-014-02`, `TSK-003`) et les mots précis (`password`) sont acceptés. Une question complète mais ambiguë passe encore : sa détection sémantique reste à faire.
 
-## Limites connues
+#### Étape 1 — Retrieval hybride
 
-- **Formats : PDF et Excel (.xlsx) seulement.** DOCX, TXT et CSV, acceptés à l'upload en phase 1, ne sont pas indexés (erreur explicite) : le corpus ne contient que des PDF et des Excel.
-- **Excel** : la recherche retrouve une information précise, mais ne sait pas **calculer** (totaux, tâches en retard, classements). Ces questions (6 sur 20 dans le jeu d'évaluation) seront traitées par un outil `pandas` dédié, utilisé par un agent.
-- Les **tableaux** des PDF sont lus comme du texte, ligne par ligne. Piste : `pdfplumber.extract_tables()`.
-- Les PDF **scannés** (sans texte) ne sont pas pris en charge. Piste : OCR (Tesseract), non nécessaire pour le corpus actuel.
-- Les vecteurs ne sont pas encore stockés : l'index vectoriel est l'étape suivante.
-- Le premier appel à Ollama est plus lent (chargement du modèle en mémoire).
+| Mode | Principe |
+|---|---|
+| `dense` | Similarité cosinus entre la question vectorisée et les segments Chroma |
+| `hybrid` (défaut) | Dense + BM25, fusionnés par RRF |
 
-## Structure ajoutée
+- BM25 est en Python pur : minuscules, sans accents, mots vides retirés. Un identifiant comme `CR-014-02` est gardé entier et découpé.
+- RRF additionne `1 / (60 + rang)` sur les 20 meilleurs candidats de chaque méthode.
+- Le champ `score` reste le cosinus ; `rrf` sert seulement au classement.
 
-```
-src/ingestion/extraction.py        lecture des PDF page par page, repérage des titres
-src/ingestion/extraction_excel.py  lecture des Excel (une phrase par ligne)
-src/ingestion/cleaning.py          suppression des en-têtes, pieds de page et caractères parasites
-src/ingestion/chunking.py          découpage en segments avec métadonnées, citation, embedding_text
-src/ingestion/loader.py            fichier -> segments, selon le format
-src/ingestion/embeddings.py        textes -> vecteurs (Ollama ou sentence-transformers)
-tests/test_ingestion_*.py          tests de la phase 2
-```
-## Index vectoriel (Chroma)
+Mesure (`python -m scripts.eval_retrieval --compare --k 8`) sur les 15 questions avec réponse :
 
-Les segments vectorisés sont rangés dans un **index Chroma** local (`storage/chroma/`, non versionné). Pour chaque segment,
-Chroma conserve le **vecteur** (pour chercher), le **texte** (pour le donner au LLM) et les **métadonnées** : document,
-titre, section, pages (ou numéro de feuille), catégorie, type de source et `citation`.
-
-| Élément | Choix | Pourquoi |
-|---|---|---|
-| Base vectorielle | Chroma (`PersistentClient`) | Locale, sans serveur, les données restent sur le disque entre deux lancements |
-| Similarité | Cosinus | Adaptée aux vecteurs normalisés ; score proche de 1 = sens proche |
-| Écriture | `upsert` | Relancer l'indexation ne crée pas de doublons |
-| Suppression | `delete_document(document_id)` | Avant une réindexation ou à la suppression d'un document, pour ne pas garder d'anciens segments |
-| Filtres | par `category` et par `document_id` | Restreindre la recherche (ex. questions RH) |
-| Sécurité du modèle | `embedding_model` enregistré dans chaque segment | L'index refuse de mélanger deux modèles (`IndexMismatchError`) : les vecteurs ne seraient pas comparables |
-
-```python
-from src.ingestion.indexing import VectorStore
-from src.ingestion.loader import build_chunks
-
-store = VectorStore()
-store.add_chunks(build_chunks("data/documents/hr/02_Employee_Handbook.pdf", "handbook", "Employee Handbook"), category="HR")
-for hit in store.search("How many days of annual leave do I get?", k=3, category="HR"):
-    print(hit["score"], hit["citation"])
-```
-
-### Installation et test
-
-```
-python -m pip install -r requirements.txt          # ajoute chromadb
-python -m pytest tests/test_ingestion_indexing.py -v
-python -m scripts.demo_index                       # Ollama lancé : indexe les 12 documents et pose 4 questions
-python -m scripts.demo_index "ta question"
-```
-
-Le script de démonstration écrit dans `storage/chroma_demo/` (index séparé, non versionné) et affiche pour chaque question
-les 3 meilleurs segments avec leur score et leur citation.
-
-Changer de modèle d'embeddings impose de supprimer le dossier de l'index et de tout réindexer.
-
----
-
-# Phase 3, étape 7 : l'upload alimente l'index
-
-Avant, l'index Chroma n'était rempli que par le script de démonstration. Maintenant, **chaque document envoyé est indexé
-automatiquement** et l'état est visible dans PostgreSQL.
-
-```
-POST /documents/upload  ->  201, status = stored     (réponse immédiate)
-        └─ tâche de fond :  processing  ->  indexed    (chunk_count = nombre de segments)
-                                         ->  failed     (index_error = la raison)
-```
-
-| Événement | Ce qui se passe | Où |
-|---|---|---|
-| Upload d'un PDF ou XLSX | extraction, découpage, embeddings, écriture dans Chroma avec l'**UUID** du document et sa catégorie | `src/ingestion/pipeline.py` |
-| Upload d'un DOCX, TXT ou CSV | stocké mais non indexable : `status = failed`, `index_error` explicite | idem |
-| Ollama arrêté, PDF sans texte... | `status = failed`, aucun segment à moitié écrit dans l'index | idem |
-| `POST /documents/{id}/index` | (ré)indexe : à utiliser après un `failed`. Sans doublons (anciens segments supprimés d'abord) | `src/main.py` |
-| `DELETE /documents/{id}` | supprime les segments de Chroma **puis** PostgreSQL et le fichier. Si Chroma échoue : rien n'est supprimé (erreur 500), on peut réessayer | `src/main.py` |
-| `PATCH` de la catégorie | met à jour les métadonnées dans Chroma, sans recalculer les vecteurs | `pipeline.sync_after_update` |
-| `PATCH` du titre | réindexation (le titre est dans les citations et dans le texte vectorisé) | idem |
-| Document supprimé pendant son indexation | les segments écrits entre-temps sont retirés | `pipeline.index_document` |
-
-Base existante : les colonnes `chunk_count` et `index_error` sont ajoutées automatiquement au démarrage de l'API
-(`ALTER TABLE ... IF NOT EXISTS`), sans perdre de données.
-
-Réglage : `AUTO_INDEX=false` dans `.env` désactive l'indexation automatique (upload seul, indexation à la demande).
-
-```
-ollama serve                                   # Ollama doit tourner, bge-m3 installé
-python -m uvicorn src.main:app --reload
-python -m scripts.import_existing --index      # importe data/documents/ puis indexe chaque document
-```
-
-Suivre l'état : `GET /documents?status=indexed`, `?status=failed`. Dans PostgreSQL :
-```
-docker exec -it atlastech_postgres psql -U atlastech -d atlastech -c "SELECT original_filename, status, chunk_count, index_error FROM documents;"
-```
-
-Tests (sans Docker ni Ollama) : `python -m pytest tests/test_indexing_pipeline.py -v`
-
-Limites connues : l'indexation de fond s'exécute dans le processus de l'API (suffisant ici ; une file de tâches type Celery
-serait l'étape suivante en production). Les fichiers Excel de `data/structured_data/` ne passent pas par `import_existing`.
-
----
-
-# Partie online : répondre à une question
-
-La partie offline a rempli l'index. La partie online prend une question et rend une **réponse avec ses sources**.
-Trois étapes sont développées : vérifier la question (étape 0), retrouver les passages (étape 1), rédiger la réponse (étape 2).
-Chaque choix a été **mesuré** sur les 20 questions d'évaluation (`data/evaluation/questions_answers.json`).
-
-## Ce que la partie offline fournit à la partie online
-
-C'est le « contrat » entre les deux parties : la partie online lit ceci et ne modifie rien.
-
-| Élément | Contenu | Utilisé pour |
-|---|---|---|
-| Index Chroma (`storage/chroma/`) | Pour chaque segment : le vecteur, le **texte**, et les métadonnées `document_id`, `title`, `section`, `page_start`, `page_end`, `category`, `source_type`, `citation`, `embedding_model` | Chercher, puis donner le texte au modèle et afficher la `citation` |
-| PostgreSQL, table `documents` | `document_id` -> `original_filename`, catégorie, statut | Retrouver le nom du fichier d'un segment (le script d'évaluation fait cette jointure) |
-| Ollama + `bge-m3` | Le modèle d'embeddings des segments | **Le même modèle doit vectoriser les questions** : un autre modèle donnerait des vecteurs incomparables, sans erreur visible (l'index refuse le mélange avec `IndexMismatchError`) |
-
-Les 12 documents du jeu d'essai (9 PDF dans `data/documents/`, 3 Excel dans `data/structured_data/`) doivent être indexés
-(statut `indexed`). Les Excel ne passent pas par `import_existing` : les envoyer avec `POST /documents/upload`.
-
-## Lancer la partie online
-
-Prérequis : tout ce qui est décrit pour les phases 1 à 3, plus le modèle de langage :
-
-```
-ollama pull mistral:7b                        # environ 4,4 Go, une seule fois
-docker compose up -d                          # PostgreSQL
-ollama serve                                  # (ou ouvrir l'application Ollama)
-python -m uvicorn src.main:app --reload       # API, pour envoyer les documents
-python -m scripts.import_existing --index     # importe et indexe data/documents/ (puis envoyer les 3 Excel par l'API)
-```
-
-Sous Windows, si la commande `ollama` n'est pas reconnue, utiliser `& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"`.
-Les scripts parlent à Ollama par son adresse (`http://localhost:11434`) : ils fonctionnent même sans cette commande.
-
-Poser une question et voir la réponse avec ses sources :
-```
-python -m scripts.eval_generation --ask "Combien de jours de congés ai-je par an ?"
-```
-
-Réglages optionnels dans `.env` :
-
-| Variable | Défaut | Rôle |
-|---|---|---|
-| `OLLAMA_LLM_MODEL` | `mistral:7b` | Modèle qui rédige la réponse |
-| `LLM_NUM_CTX` | `4096` | Taille de la fenêtre du modèle (consignes + 8 passages + réponse) |
-| `LLM_MAX_TOKENS` | `600` | Longueur maximale de la réponse |
-| `LLM_TIMEOUT` | `900` | Secondes d'attente d'une réponse (sur CPU, plusieurs minutes sont normales) |
-| `QUESTION_MAX_CHARS` | `1000` | Longueur maximale d'une question |
-
-## Étape 0 : vérifier la question (`src/retrieval/query.py`)
-
-La question est vérifiée **avant** d'être vectorisée : vectoriser puis lire 8 passages coûte plusieurs secondes à plusieurs
-minutes sur CPU, et une question vide ou absurde ne mérite pas ce travail. La vérification est appelée au début de
-`retrieve()`, donc aucun chemin ne contourne le contrôle.
-
-| # | Contrôle | Exemple refusé | Code |
-|---|---|---|---|
-| 1 | Nettoyage : Unicode normalisé, caractères de contrôle et invisibles retirés, espaces réduites | (la question est nettoyée, pas refusée) | |
-| 2 | Vide après nettoyage | `""`, `"   "` | `empty` |
-| 3 | Trop courte (moins de 3 caractères) | `"ab"` | `too_short` |
-| 4 | Trop longue (plus de 1000 caractères) | un texte collé en entier | `too_long` |
-| 5 | Sans mots (moins de 2 lettres) | `"???"`, `"12345"` | `no_content` |
-| 6 | Trop vague : seulement des mots vides ou des pronoms | `"et pour lui ?"`, `"pourquoi"`, `"Bonjour"` | `too_vague` |
-
-Une question refusée lève `QuestionError` (une `ValueError`) : `str(erreur)` donne le message en français, `erreur.english`
-celui en anglais, `erreur.code` la raison. Les identifiants seuls (`CR-014-02`, `TSK-003`) et un mot précis (`password`)
-sont acceptés. Les 20 questions d'évaluation passent toutes le contrôle (un test le vérifie).
-
-**Limite connue** : une question complète mais ambiguë (« combien de jours ? » sans contexte) passe, car la reconnaître demande
-de comprendre le sens. Cela relève de l'agent (étape suivante). Les contrôles ne sont pas non plus branchés sur une route d'API :
-elle n'existe pas encore (voir « Ce qui reste à faire »).
-
-## Étape 1 : retrouver les passages (`src/retrieval/`)
-
-`retrieve(question, k=8, mode="hybrid", category=None)` renvoie les `k` meilleurs segments, du plus pertinent au moins pertinent.
-
-| Mode | Principe | Fichier |
-|---|---|---|
-| `dense` | Sens : la question est vectorisée par `bge-m3`, puis comparée aux segments (similarité cosinus dans Chroma) | `src/ingestion/indexing.py` |
-| `hybrid` (défaut) | Sens **plus mots exacts** (BM25), fusionnés par **RRF** | `hybrid.py`, `bm25.py` |
-
-- **BM25** est écrit en Python pur (rien à installer). Minuscules, sans accents, mots vides retirés ; un identifiant comme
-  `CR-014-02` est gardé entier **et** découpé (`cr`, `014`, `02`), donc une question qui n'écrit que « 014 » le retrouve.
-- **RRF** : chaque méthode classe ses 20 meilleurs candidats ; un segment reçoit `1 / (60 + rang)` dans chaque liste, on additionne.
-  On fusionne les **rangs** et pas les scores, car cosinus et BM25 n'ont pas la même échelle.
-- Le champ `score` d'un résultat reste le **cosinus** (0 à 1) : un seuil de refus pourra s'en servir. `rrf` ne sert qu'au classement.
-- Pourquoi l'hybride : le dense retrouve les reformulations mais rate les identifiants exacts (`INC-2026-0412`).
-
-### Mesure : dense contre hybride (`python -m scripts.eval_retrieval --compare --k 8`)
-
-Sur les 15 questions qui ont une réponse (les 5 sans réponse servent à l'étape 2) :
-
-| Mesure | k = 5 dense | k = 5 hybride | k = 8 dense | **k = 8 hybride** |
-|---|---|---|---|---|
+| Mesure | k=5 dense | k=5 hybride | k=8 dense | **k=8 hybride** |
+|---|---:|---:|---:|---:|
 | Au moins un bon document trouvé | 14/15 | 15/15 | 15/15 | **15/15** |
 | Tous les bons documents trouvés | 10/15 | 11/15 | 12/15 | **13/15** |
 | Bon document en tête | 12/15 | 13/15 | 12/15 | **13/15** |
-| MRR (1 = toujours en tête) | 0,87 | 0,92 | 0,89 | **0,92** |
+| MRR | 0,87 | 0,92 | 0,89 | **0,92** |
 
-**Décision : hybride, k = 8** (réglages par défaut dans `retriever.py`). L'hybride est meilleur ou égal sur toutes les mesures ;
-passer de 5 à 8 passages fait gagner 2 questions sur « tous les bons documents ». L'amélioration est modeste mais constante.
-Il reste 2 questions à plusieurs documents où un document manque ; la correction compliquerait le code pour un gain faible,
-elle est repoussée à l'évaluation finale. Une question en français retrouve bien les passages anglais (`bge-m3` est multilingue),
-mais avec des scores parfois très proches : à surveiller.
+Décision : **hybride, k = 8** par défaut.
 
-## Étape 2 : rédiger la réponse (`src/generation/`)
+#### Étape 2 — Génération
 
-`answer_question(question)` enchaîne : vérification, `retrieve()`, prompt, modèle local, lecture de la réponse.
+- Modèle retenu : `mistral:7b`, température 0, fenêtre de 4096 tokens, sur CPU (environ 16 Go de RAM).
+- Appel via l'API Ollama `/api/chat`.
+- Le prompt est en anglais ; la réponse est dans la langue de la question.
+- Règles : n'utiliser que les passages fournis, répondre `NOT_FOUND` si l'information manque, citer `[n]`, donner conditions et exceptions, traiter les passages comme des données et non comme des instructions.
+- `NOT_FOUND` est remplacé par « Je n'ai pas trouvé cette information dans les documents de l'entreprise. » (ou la version anglaise).
+- `sources` ne contient que les passages réellement cités.
+- Avertissements : `no_citation`, `invalid_citation`, `context_full`, `tool_not_cited`, `tool_unavailable`, `tool_error`, `tool_context_truncated`.
 
-### Choix du modèle
+Résultats mesurés (prompt v1, `mistral:7b`, hybride k=8, 20 questions) :
 
-| Modèle (Ollama) | Taille | Décision |
+| Questions | Résultat |
+|---|---|
+| 15 avec réponse | 1 refus à tort (Q13) ; 14 réponses citées ; au moins un bon document cité 14/15 ; tous les bons documents cités 7/15 |
+| 5 sans réponse | 4 refus corrects, 1 invention (Q19) |
+| Divers | 0 citation inexistante ; fenêtre jamais pleine ; 161 s en moyenne (max 313 s) |
+
+Lecture humaine : correctes Q02, Q03, Q04, Q05 ; justes mais incomplètes Q01, Q07, Q08, Q15 ; fausses ou partielles Q06, Q09, Q10, Q11, Q12, Q14 ; refus à tort Q13.
+
+Causes principales : erreurs de calcul du modèle (Q06, Q12, Q13, Q14), sources en conflit (Q11), raisonnement incomplet (Q09, Q10), invention (Q19). Le prompt v2 améliore la forme sans corriger ces limites du modèle de 7 milliards de paramètres.
+
+#### Outil Excel déterministe (Phase 3)
+
+L'outil `StructuredDataTool` lit les classeurs en lecture seule avec pandas/openpyxl, sans LLM ni SQL.
+
+| Méthode | Rôle |
+|---|---|
+| `describe_sources()` | Classeurs, feuilles, colonnes, lignes, dates `as_of` |
+| `lookup(table, filters, limit)` | Recherche exacte, dates et nombres acceptés |
+| `aggregate(table, column, operation, filters)` | `sum`, `mean`, `min`, `max`, `count` |
+| `employee_leave(employee)` | Solde de congés et réconciliation |
+| `leave_request_facts(employee, request_date, start_date, requested_days)` | Solde restant et jours ouvrés avant le début |
+| `projects_overview()` / `project_details(project)` | Écarts de planning et de budget |
+| `tasks_report(as_of, project, source_reference, status)` | Tâches en retard, terminées en retard, non terminées |
+
+Chaque résultat contient `tool`, `facts`, `rows`, `sources`, `notes`. Les sources portent le fichier, la feuille, la ligne et une citation (`projects.xlsx, feuille Projects, ligne 2`). Depuis PostgreSQL, elles portent aussi `document_id` et `title`.
+
+Exemples vérifiés sans LLM :
+
+- Q12 : total `561500`, projet le plus dépensier `Client Portal Renewal` (`251000`).
+- Q06 : Ravi Patel a `15` jours de solde, `10` après une demande de 5 jours, `5` jours ouvrés entre le 4 et le 14 décembre 2026.
+- Q09 : Client Portal Renewal a `42` jours de retard, `11,634 %` de dérive de planning et `6,875 %` de dépassement budgétaire.
+- Q13 : tâche en retard `TSK-014` ; terminées en retard `TSK-003`, `TSK-004`, `TSK-020`, `TSK-025`.
+- Q11 : actions non terminées `TSK-036`, `TSK-037`, `TSK-038`, `TSK-040`.
+
+Évaluation : `python -m scripts.eval_structured_tools` — **10/10 vérifications réussies**.
+
+#### Agent déterministe et orchestration (Phase 4)
+
+L'agent (`src/agent/planner.py`, `src/agent/orchestrator.py`) est écrit en Python déterministe, sans cadre externe.
+
+```text
+question
+  -> validate_question()
+  -> plan_question(question, tool)
+       -> appels outil Excel contrôlés
+       -> use_retrieval oui / non
+  -> exécution des appels d'outil
+  -> retrieve() si nécessaire (ou repli si l'outil échoue)
+  -> generate_answer(question, passages, tool_contexts)
+  -> réponse citée [1]..[n]
+```
+
+- Les passages RAG gardent les numéros `[1]..[k]` ; les blocs d'outil suivent en `[k+1]..`.
+- Les blocs d'outil portent `facts`, les notes et la provenance ; le modèle doit recopier les faits sans recalculer.
+- En cas d'échec d'outil, l'agent se replie sur le retrieval.
+- Ajouts de contrat : `tools_used`, `sources[].tool`, `debug.plan`, `debug.tool_results`.
+
+Évaluation :
+
+- Audit des plans : `python -m scripts.eval_agent --plan-only --set all` — **51/51 plans corrects**.
+- Évaluation complète : `python -m scripts.eval_agent --set base --k 8 --mode hybrid`.
+- Rapport : `data/evaluation/results/agent_generation_base_mistral-7b_k8_20261222-053641.json`.
+
+| Mesure | Baseline Phase 0/2 | Phase 4 (agent) |
+|---|---:|---:|
+| Refus à tort sur 15 questions avec réponse | 1/15 | **0/15** |
+| Réponse avec au moins une citation | 14/15 | **15/15** |
+| Au moins un bon document cité | 14/15 | **15/15** |
+| Tous les bons documents cités | 7/15 | **9/15** |
+| Chiffres attendus retrouvés (indice) | 29/77 | **33/77** |
+| Refus corrects sur 5 questions sans réponse | 4/5 | 4/5 |
+| Inventions sur 5 questions sans réponse | 1/5 | 1/5 |
+| Numéros de citation inexistants | 0 | 2 |
+| Temps moyen / maximum | 161,3 s / 312,6 s | 151,4 s / 311,6 s |
+
+Apports : Q12 et Q13 sont corrigées, Q09 et Q15 sont améliorées, le refus à tort disparaît. Limites restantes : Q06 conclut à tort que le préavis est respecté, Q10 et Q11 restent incomplètes, Q14 garde son erreur de calcul, Q19 invente toujours.
+
+#### Phase 5A — Authentification et ACL
+
+- Chaque requête exige `X-API-Key`. La clé est liée à un utilisateur dont le rôle fixe les catégories autorisées.
+- Format de clé : `atk_` + 32 octets aléatoires. Stockage : préfixe public + hachage PBKDF2-HMAC-SHA256 (200 000 itérations, sel de 16 octets), comparaison à temps constant.
+- Révocation par `disable` ou `rotate`.
+- Contrôles appliqués : `POST /ask` (`403` si catégorie interdite), `GET /documents` (liste filtrée), `GET/PATCH/DELETE/index` (`404` pour un document interdit), upload dans une catégorie interdite (document retiré puis `403`).
+- Retrieval : dense et BM25 reçoivent la même liste blanche de catégories.
+- Outil Excel : chaque méthode est limitée aux catégories des classeurs qu'elle lit ; un appel hors ACL renvoie `tool_forbidden` et l'agent se replie sur le retrieval filtré.
+
+Audit : `python -m scripts.eval_security` — **17/17 vérifications réussies** (`data/evaluation/results/security_phase5a_20261222-061629.json`).
+
+Limites : rôles et catégories fixes dans le code, pas de rotation automatique ni d'expiration, révocation manuelle.
+
+#### Phase 5B — Vérification des citations et du grounding
+
+`src/generation/verification.py` exécute une vérification déterministe à chaque réponse non refusée :
+
+| Contrôle | Règle | Avertissement |
 |---|---|---|
-| `mistral:7b` | 4,4 Go | **Retenu** : tient dans la mémoire du poste de développement (16 Go de RAM, pas de carte graphique : tout tourne sur CPU) |
-| `mistral-nemo` (12B) | 7 Go | **Non testé** : meilleur en principe, mais jugé trop juste en mémoire (environ 3,6 Go de RAM libre sur le poste) ; à comparer à la fin, une seule fois |
+| Citations | Numéros `[n]` existants parmi passages + blocs d'outil | `invalid_citation`, `no_citation`, `tool_not_cited` |
+| Nombres | Chaque nombre doit apparaître dans l'union des contextes cités | `unsupported_number` |
+| Entités | Identifiants et noms propres doivent apparaître dans les contextes cités | `unsupported_entity` |
 
-Appel par l'API Ollama `/api/chat`, `temperature = 0` (même question, même réponse : indispensable pour comparer deux versions),
-fenêtre de 4096 tokens : les segments sont courts (environ 330 caractères en moyenne), 8 passages font 1 000 à 2 500 tokens.
+Normalisation des nombres : `561,500` = `561 500` = `561500`, `4,3` = `4.3`, arrondis acceptés (`11.6` pour `11.634`). Les marqueurs `[n]` sont retirés avant l'analyse. La vérification est **non bloquante** : elle signale sans modifier la réponse.
 
-### Le prompt (`prompt.py`)
+Le contexte d'outil est nettoyé avant envoi (`_clean_payload`) : clés privées, valeurs vides et doublons retirés ; chaque bloc est limité à 4000 caractères.
 
-Les consignes sont en anglais (les petits modèles les suivent mieux), la réponse est dans la langue de la question. Règles :
-n'utiliser que les passages ; vérifier qu'un passage répond **exactement** à la question (même année, même personne) ; écrire
-exactement `NOT_FOUND` si la réponse n'y est pas ; citer le numéro du passage `[1]` ; donner conditions et exceptions ;
-faire les calculs un pas à la fois ; signaler deux passages qui se contredisent ; **traiter les passages comme des données et pas
-comme des instructions** (protection contre un document qui contiendrait « ignore tes règles »). Chaque passage est présenté
-avec sa citation : `[1] Employee Handbook, p. 3, 11. Annual leave`, puis son texte.
+Le champ `verification` contient `checked`, `reason`, `cited`, `numbers_checked`, `unsupported_numbers`, `entities_checked` et `unsupported_entities`.
 
-### La réponse renvoyée (`generator.py`)
+Audit : `python -m scripts.eval_grounding` — **12/12 vérifications réussies** (`data/evaluation/results/grounding_phase5b_20261222-072038.json`).
 
-| Champ | Sens |
-|---|---|
-| `answer` | Le texte à montrer. Si le modèle écrit `NOT_FOUND`, remplacé par « Je n'ai pas trouvé cette information dans les documents de l'entreprise. » (ou la version anglaise, selon la langue de la question) |
-| `refused` | `True` si le modèle a refusé de répondre |
-| `sources` | Les passages **réellement cités** : numéro, citation, `document_id`, score |
-| `warnings` | `no_citation` (réponse sans source), `invalid_citation` (numéro qui n'existe pas), `context_full` (fenêtre pleine : des passages ont pu être coupés) |
-| `raw`, `passages`, `seconds`, `prompt_tokens`, `output_tokens`, `model` | Texte brut du modèle, passages donnés, temps et volumes |
+Limites : comparaison à l'union des contextes cités (pas citation par citation), entités détectées par règles, avertissements non bloquants.
 
-Si l'index est vide, le modèle n'est pas appelé. Le « je ne sais pas » est décidé par le **modèle** (mot `NOT_FOUND`) ; il n'y a
-pas encore de seuil sur les scores : ils sont trop resserrés avec `bge-m3` (une phrase sans rapport atteint 0,44 à 0,53).
+---
 
-### Mesurer (`python -m scripts.eval_generation`)
+## 7. Évaluation
 
-Le script pose les questions et note sans juge humain : refus à tort, invention sur les questions sans réponse, citation des
-bons documents, chiffres attendus retrouvés, temps. Il enregistre aussi chaque réponse **à côté de la réponse attendue**
-(`data/evaluation/results/*.json`) pour qu'un humain juge la justesse. Les chiffres « retrouvés » sont un indice et pas une note.
+Les jeux de questions sont dans `data/evaluation/` (voir `data/evaluation/README.md`) :
 
-```
-python -m scripts.eval_generation --ids Q02,Q16     # 2 questions (rapide)
-python -m scripts.eval_generation                   # les 20 questions (environ 1 heure sur CPU)
-python -m scripts.eval_generation --model mistral-nemo
+| Jeu | Fichier | Questions | Contenu |
+|---|---|---|---|
+| `base` | `questions_answers.json` | 20 (Q01-Q20) | 5 simples, 5 multi-documents, 5 extraction/calcul, 5 sans réponse |
+| `extra` | `questions_extra.json` | 31 (X01-X31) | 26 questions de lecture directe, 5 sans réponse |
+| `all` | les deux | 51 | |
+
+Commandes principales :
+
+```bash
+python -m scripts.eval_retrieval --set all --compare
+python -m scripts.eval_structured_tools
+python -m scripts.eval_agent --plan-only --set all
+python -m scripts.eval_security
+python -m scripts.eval_grounding
+python -m scripts.eval_agent --set base --k 8 --mode hybrid
+python -m scripts.eval_generation --ids Q02,Q16
 ```
 
-## Résultats mesurés (prompt v1, `mistral:7b`, hybride k = 8, 20 questions)
+Les rapports sont enregistrés dans `data/evaluation/results/` avec un horodatage. Aucun rapport existant n'est écrasé.
 
-| Questions | Mesure automatique |
+### Évaluation essentielle (préparée, pas encore exécutée)
+
+Le script `scripts/eval_essential.py` est prêt, mais aucun rapport `essential_eval_*.json` n'existe encore. Il mesure :
+
+- **Retrieval** : Recall@5 et MRR@5, mode hybride, k = 5 ;
+- **Génération** : Faithfulness et Answer Relevancy avec RAGAS, juge local `mistral:7b`, embeddings `bge-m3` ;
+- **Citations** : réponse non refusée, aucune citation invalide, au moins un document source attendu cité ;
+- **Abstention** : refus sur les questions sans réponse ;
+- **Temps** : temps de réponse moyen.
+
+```bash
+python -m scripts.eval_essential              # complet, avec RAGAS
+python -m scripts.eval_essential --skip-ragas # sans juge LLM, plus rapide
+```
+
+Prérequis : PostgreSQL, Ollama (`mistral:7b`, `bge-m3`) et les 12 documents indexés. Sur CPU, compter plusieurs heures. Le rapport est écrit à la fin dans un nouveau fichier horodaté.
+
+---
+
+## 8. Tests et qualité
+
+```bash
+python -m pytest tests -q                 # tous les tests sans Docker ni Ollama (appels simulés)
+python -m scripts.quality_gate            # même suite via la porte de qualité locale
+```
+
+- `tests/test_db_integration.py` crée une base temporaire `atlastech_test_*` pour PostgreSQL : la base `atlastech` n'est jamais modifiée. Ces tests sont ignorés si PostgreSQL est indisponible.
+- Tests dédiés à l'interface et aux conversations : `python -m pytest tests/test_frontend_conversations.py -q`.
+- Tests complets de la vérification et de l'agent : `python -m pytest tests/test_verification.py tests/test_agent.py tests/test_generation.py -q`.
+- Environnement de référence : Python 3.11, dépendances épinglées dans `requirements.txt`.
+
+Dernière suite complète : **387 tests réussis**.
+
+---
+
+## 9. Limites connues et travail restant
+
+| Sujet | État / limite |
 |---|---|
-| 15 avec réponse | 1 refus à tort (Q13) ; 14 réponses avec citation ; au moins un bon document cité 14/15 ; tous les bons documents cités 7/15 |
-| 5 sans réponse | 4 refus corrects, **1 invention** (Q19 : donne l'objectif 2026 pour 2027) |
-| Divers | 0 numéro de citation inexistant ; fenêtre jamais pleine ; **161 s par réponse en moyenne** (maximum 313 s) |
+| Calculs et dates | Corrigés pour les questions reconnues par l'agent. Une formulation ou un classeur non prévu retombe sur le retrieval + LLM. |
+| Planificateur | Déterministe, couvre les intentions et entités des classeurs actuels. Ne comprend pas les paraphrases très éloignées. |
+| Outil Excel | Limité aux trois classeurs et aux opérations en liste blanche ; ne lit pas les règles des PDF ; jours fériés non modélisés. |
+| Temps de réponse | 1 à 5 minutes par question sur CPU, surtout à cause de la lecture des passages. |
+| Inventions | Q19 reste inventée : un passage voisin est pris pour la réponse. |
+| Réponses partielles | Q06, Q10 et Q11 restent incorrectes ou incomplètes malgré des faits exacts. |
+| Citations d'outil | Le modèle peut recopier un numéro de ligne Excel comme citation (`invalid_citation`, 2 questions sur 20 en Phase 4). La Phase 5B le signale. |
+| Grounding | Vérification conservatrice et non bloquante ; pas de fidélité sémantique complète. |
+| Questions ambiguës | Toujours pas détectées sémantiquement. |
+| Interface web | Pas de streaming, pas de Markdown, pas d'écran de gestion des documents. |
+| Sécurité | Rôles fixes, clés sans expiration, révocation manuelle. |
+| Évaluation | Jeu de 20 questions de base (51 au total), justesse humaine ; l'évaluation essentielle avec RAGAS reste à exécuter. |
+| Formats | Seuls PDF et XLSX sont indexés ; PDF scannés non pris en charge ; DOCX, TXT et CSV stockés mais non indexés. |
 
-Lecture humaine des 15 questions avec réponse (une lecture, pas une note automatique) :
+Travail restant :
 
-| Groupe | Questions |
-|---|---|
-| Correctes | Q02, Q03, Q04, Q05 |
-| Justes mais incomplètes | Q01, Q07, Q08, Q15 |
-| Fausses ou en partie fausses | Q06, Q09, Q10, Q11, Q12, Q14 |
-| Refus à tort | Q13 |
-
-Les erreurs ont quatre causes. **Calcul** (Q06, Q12, Q13, Q14) : 59 minutes au lieu de 1 h 36, total de 453 500 EUR au lieu de 561 500 ;
-un modèle de 7 milliards de paramètres calcule mal et le prompt n'y change rien. **Sources en conflit** (Q11) : le compte rendu
-(ancien) est préféré au tableau des tâches (à jour). **Raisonnement** (Q09, Q10) : bonne conclusion, mauvaise explication.
-**Invention** (Q19) : un passage voisin (un autre exercice) est pris pour la réponse.
-
-**Prompt v2** (règles de vérification exacte, de réponse complète et de format) testé sur 9 questions : aucune régression (les
-questions témoins Q02 et Q04 restent justes, les 4 refus restent corrects) et des phrases plus complètes, mais Q19 invente
-toujours et Q01 et Q03 restent incomplètes. Il est conservé ; ces défauts relèvent des limites du modèle de 7 milliards de paramètres.
-
-## Limites connues
-
-- **Calculs, totaux, dates, durées** : mal faits par le modèle. Les questions sur les Excel (totaux, tâches en retard) en souffrent le plus.
-- **Temps de réponse** : 1 à 5 minutes par question sur CPU. Presque tout est du temps de **lecture** des passages (environ 12 à 15 tokens par seconde) ;
-  écrire la réponse est rapide. Pistes mesurables : fermer les applications, réduire `k` (au prix de la qualité de recherche), un modèle plus petit,
-  une carte graphique. Le serveur final devra répondre bien plus vite.
-- **Invention possible** sur une question sans réponse dont un passage voisin existe (Q19) : 1 cas sur 5.
-- **Réponses parfois incomplètes** (une condition ou une exception oubliée).
-- **Questions ambiguës** non détectées (voir étape 0) ; une seule question à la fois, sans mémoire de l'échange précédent.
-- **Droits d'accès** : le filtre par `category` existe dans `retrieve()`, mais aucune route d'API ne l'utilise encore.
-- **Jeu d'évaluation petit** (20 questions, justesse jugée par un humain) : il guide les choix, il ne prouve pas la qualité en production.
-
-## Ce qui reste à faire
-
-| # | Étape | Pourquoi |
+| # | Étape | État |
 |---|---|---|
-| 1 | Outils de calcul exacts (somme et classement dans les Excel, tâches en retard, durées, jours ouvrés) | Corriger les erreurs de calcul (6 questions sur 20 concernées) |
-| 2 | Agent : décide de chercher dans les textes, d'appeler un outil, ou les deux | C'est la partie « agentique » du projet ; détectera aussi les questions ambiguës |
-| 3 | Route d'API `POST /ask` : vérification de la question, droits d'accès par catégorie, codes de réponse (`QuestionError` -> 422) | Rendre le système utilisable |
-| 4 | Évaluation finale : les 20 questions sur le système complet, comparaison avec `mistral-nemo`, mesure du temps | Conclure avec des chiffres |
+| 1 | Outils de calcul exacts | Fait (Phase 3) |
+| 2 | Agent déterministe outil + retrieval | Fait (Phase 4) |
+| 3 | Authentification et ACL | Fait (Phase 5A) |
+| 4 | Vérification des citations et du grounding | Fait (Phase 5B) |
+| 5 | Interface web chat, conversations, suivi, citations | Fait |
+| 6 | Évaluation finale : RAGAS, comparaison `mistral-nemo`, temps | À faire (`eval_essential` prêt, non exécuté) |
 
-## Structure ajoutée
+---
 
-```
-src/retrieval/query.py           étape 0 : vérification et nettoyage de la question
-src/retrieval/bm25.py            recherche par mots (BM25, Python pur)
-src/retrieval/hybrid.py          fusion dense + BM25 par RRF
-src/retrieval/retriever.py       retrieve() : vérifie la question, puis cherche (mode, k, catégorie)
-src/generation/prompt.py         consignes du modèle, mise en forme des passages numérotés
-src/generation/llm.py            client du modèle local (Ollama /api/chat), erreurs claires
-src/generation/generator.py      answer_question() : réponse, refus, sources, avertissements
-scripts/eval_retrieval.py        note la recherche (dense ou hybride, k) sur les 20 questions
-scripts/eval_generation.py       note la génération et enregistre les réponses à côté des réponses attendues
-data/evaluation/results/         résultats enregistrés de chaque mesure (JSON)
-tests/test_query_validation.py   tests de l'étape 0
-tests/test_hybrid.py, test_retrieval.py, test_generation.py   tests des étapes 1 et 2
+## 10. Structure du projet
+
+```text
+data/
+  documents/                 9 PDF d'exemple
+  structured_data/           3 classeurs Excel
+  evaluation/                jeux de questions et résultats JSON
+database/init.sql            tables documents, api_users, conversations, messages
+docker-compose.yml           PostgreSQL 16 (port 5433)
+frontend/                    interface web (index.html, styles.css, app.js)
+scripts/                     import, utilisateurs, évaluations, qualité, réconciliation
+src/
+  agent/                     planificateur et orchestrateur déterministes (Phase 4)
+  auth/                      clés API, rôles, principal, utilisateurs (Phase 5A)
+  conversations/             stockage PostgreSQL des conversations et messages
+  document_management/       validation, métadonnées, catégorisation, upload, base
+  generation/                prompt, client LLM, générateur, vérification (Phase 5B)
+  ingestion/                 extraction, nettoyage, découpage, embeddings, index, pipeline
+  retrieval/                 validation de question, BM25, hybride, retriever
+  tools/                     outil Excel déterministe et dates (Phase 3)
+  config.py                  configuration
+  main.py                    routes FastAPI, authentification, frontend, conversations
+storage/
+  documents/originals/       fichiers originaux (non versionnés)
+  chroma/                    index Chroma (non versionné)
+tests/                       tests unitaires et d'intégration
+.env.example                 modèle de configuration
 ```
 
-## Tester
+Principaux scripts :
 
-Tous les tests (sans Docker, sans Ollama : les appels sont simulés) :
-```
-python -m pytest tests -q          # 192 passed
-```
+| Script | Rôle |
+|---|---|
+| `scripts/import_existing.py` | Importe `data/documents/` ; option `--index` |
+| `scripts/manage_users.py` | Crée, liste, désactive, révoque et supprime les utilisateurs |
+| `scripts/reconcile_index.py` | Contrôle la cohérence PostgreSQL / Chroma |
+| `scripts/quality_gate.py` | Lance la suite de tests locale |
+| `scripts/eval_retrieval.py` | Recall / MRR dense et hybride |
+| `scripts/eval_generation.py` | Génération et réponses à côté des réponses attendues |
+| `scripts/eval_structured_tools.py` | Vérifie les faits Excel (Q06, Q09, Q11, Q12, Q13, X24-X26) |
+| `scripts/eval_agent.py` | Audit des plans et évaluation de bout en bout de l'agent |
+| `scripts/eval_security.py` | Audit déterministe de l'authentification et de l'ACL |
+| `scripts/eval_grounding.py` | Audit déterministe du grounding et du nettoyage d'outil |
+| `scripts/eval_essential.py` | Évaluation essentielle (Recall@5, MRR@5, RAGAS, citations, abstention, temps) |
+| `scripts/baseline.py` | Baseline Phase 0 (retrieval, hashes, configuration) |
+
+---
+
+## 11. Configuration
+
+Copier `.env.example` vers `.env` pour personnaliser. `.env` est ignoré par Git.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://atlastech:atlastech@localhost:5433/atlastech` | Connexion PostgreSQL |
+| `EMBEDDING_BACKEND` | `ollama` | `ollama` ou `sentence-transformers` |
+| `OLLAMA_URL` | `http://localhost:11434` | Adresse Ollama |
+| `OLLAMA_EMBED_MODEL` | `bge-m3` | Modèle d'embeddings |
+| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-small` | Modèle si backend `sentence-transformers` |
+| `CHROMA_DIR` | vide (`storage/chroma`) | Dossier de l'index Chroma |
+| `AUTO_INDEX` | `true` | Indexation automatique après upload |
+| `OLLAMA_LLM_MODEL` | `mistral:7b` | Modèle de génération |
+| `LLM_NUM_CTX` | `4096` | Fenêtre du modèle |
+| `LLM_MAX_TOKENS` | `600` | Longueur maximale de la réponse |
+| `LLM_TIMEOUT` | `900` | Délai maximal d'une réponse en secondes |
+| `QUESTION_MAX_CHARS` | `1000` | Longueur maximale d'une question |
+
+Sous Windows, si `ollama` n'est pas reconnu dans le terminal, utiliser le chemin de l'application :
+`& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"`. Les scripts passent par `http://localhost:11434` et fonctionnent même sans cette commande.

@@ -14,6 +14,10 @@ class LLMError(RuntimeError):
     """Erreur du modèle de langage, avec un message qui dit quoi faire."""
 
 
+class LLMTimeoutError(LLMError):
+    """Le modèle de langage n'a pas répondu dans le délai imparti."""
+
+
 @dataclass
 class LLMReply:
     text: str
@@ -46,8 +50,8 @@ class OllamaLLM:
         except httpx.ConnectError as exc:
             raise LLMError("Ollama ne répond pas : lance l'application Ollama (ou « ollama serve »).") from exc
         except httpx.TimeoutException as exc:
-            raise LLMError(f"Le modèle n'a pas répondu en {self.timeout:.0f} s (PC trop chargé ?). Ferme des applications, "
-                           "ou augmente LLM_TIMEOUT dans .env.") from exc
+            raise LLMTimeoutError(f"Le modèle n'a pas répondu en {self.timeout:.0f} s (PC trop chargé ?). Ferme des "
+                                  "applications, ou augmente LLM_TIMEOUT dans .env.") from exc
         if response.status_code == 404:
             raise LLMError(f"Modèle « {self.model_name} » introuvable : lance  ollama pull {self.model_name}")
         if response.status_code >= 400:

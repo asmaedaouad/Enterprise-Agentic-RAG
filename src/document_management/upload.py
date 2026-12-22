@@ -1,11 +1,15 @@
 """Étapes 1 à 9 : orchestration du workflow d'upload.
 Upload -> validation -> doublon -> UUID -> métadonnées -> classification -> stockage -> PostgreSQL -> prêt pour le RAG."""
+import logging
+
 from src.config import STORAGE_DIR
 from src.document_management import db
 from src.document_management.categorization import DEPARTMENTS, classify
 from src.document_management.metadata import (build_metadata, compute_hash, extract_preview_text,
                                               new_document_id)
 from src.document_management.validation import ValidationError, validate_file
+
+log = logging.getLogger(__name__)
 
 
 def ensure_storage() -> None:
@@ -50,5 +54,10 @@ def correct_document(document_id: str, fields: dict) -> dict | None:
 def remove_document(document_id: str) -> dict | None:
     row = db.delete_document(document_id)
     if row:
-        (STORAGE_DIR / row["storage_path"]).unlink(missing_ok=True)
+        try:
+            (STORAGE_DIR / row["storage_path"]).unlink(missing_ok=True)
+        except OSError:
+            # La ligne PostgreSQL est déjà supprimée : un fichier orphelin ne doit pas
+            # faire croire que la suppression du document a échoué.
+            log.exception("Suppression du fichier original impossible pour %s", document_id)
     return row

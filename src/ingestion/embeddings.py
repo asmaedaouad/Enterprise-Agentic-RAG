@@ -23,6 +23,10 @@ class EmbeddingError(RuntimeError):
     """Erreur de calcul des embeddings, avec un message qui dit quoi faire."""
 
 
+class EmbeddingTimeoutError(EmbeddingError):
+    """Le calcul des embeddings a dépassé le délai d'attente."""
+
+
 class Embedder(Protocol):
     """Interface commune : permet de brancher un faux embedder dans les tests."""
     def embed_passages(self, texts: list[str]) -> list[list[float]]: ...
@@ -54,8 +58,8 @@ class OllamaEmbedder:
             except httpx.ConnectError as exc:
                 raise EmbeddingError("Ollama ne répond pas : lance l'application Ollama (ou « ollama serve »).") from exc
             except httpx.TimeoutException as exc:
-                raise EmbeddingError("Ollama met trop de temps à répondre (premier chargement du modèle ?). "
-                                     "Réessaie.") from exc
+                raise EmbeddingTimeoutError("Ollama met trop de temps à répondre (premier chargement du modèle ?). "
+                                            "Réessaie.") from exc
             if response.status_code == 404:
                 raise EmbeddingError(f"Modèle « {self.model_name} » introuvable : lance  ollama pull {self.model_name}")
             if response.status_code >= 400:

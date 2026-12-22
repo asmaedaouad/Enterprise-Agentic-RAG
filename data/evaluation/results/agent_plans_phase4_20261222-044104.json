@@ -1,0 +1,907 @@
+{
+  "meta": {
+    "created_at": "2026-12-22T04:41:04+0000",
+    "phase": "phase4_agent_plans",
+    "git_commit": "4abbc38d5bc63940502967fa6126e43d09edecc9",
+    "git_branch": "feature/enterprise-rag-development",
+    "python": "3.11.18",
+    "llm_used": false,
+    "config": {
+      "mode": "plan_only",
+      "set": "all",
+      "questions": 51,
+      "tool": "StructuredDataTool.from_directory",
+      "sources_directory": "data/structured_data"
+    },
+    "datasets_sha256": {
+      "base": "81d3f3729be1d1f7ecab24193259227616d4c941673989f9e5f57faebdfe83be",
+      "extra": "106e4f570bbfd795ece554205223c91ec5b4e6bf1202c0c74b6c40a065ab697c"
+    },
+    "sources_sha256": {
+      "employees.xlsx": "84e33c203204749d9a58c4b43f3f0c195d2e79e67b3edd3b0024b5f63d88199e",
+      "projects.xlsx": "24b6d8dbe027ea62f620402730f2029b8a132e091bbfe8953b741af78e6ff199",
+      "tasks.xlsx": "3ce86dc37fbf7b2e3ace1ab2579cb73f0ee7e7cf40c80ff899ed94af62fff2c5"
+    }
+  },
+  "summary": {
+    "checks_total": 51,
+    "passed": 51,
+    "failed": 0,
+    "ok": true,
+    "structured_questions": 9,
+    "retrieval_only_questions": 42
+  },
+  "checks": [
+    {
+      "id": "Q01",
+      "question": "How many days of paid annual leave does a full-time employee receive each year?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q02",
+      "question": "What is the minimum password length at AtlasTech?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q03",
+      "question": "What is the maximum hotel rate per night for international business travel?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q04",
+      "question": "How many days per week can an eligible employee work remotely?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q05",
+      "question": "Who are the sponsor and the project manager of Atlas Assist?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q06",
+      "question": "If Ravi Patel submits a request on 4 December 2026 for 5 consecutive days of leave starting 14 December 2026, does he have enough balance and does he meet the notice period?",
+      "expected_use_retrieval": true,
+      "expected_tools": [
+        "leave_request_facts"
+      ],
+      "observed_use_retrieval": true,
+      "observed_tools": [
+        "leave_request_facts"
+      ],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [
+          {
+            "tool": "leave_request_facts",
+            "arguments": {
+              "employee": "Ravi Patel",
+              "request_date": "2026-12-04",
+              "start_date": "2026-12-14",
+              "requested_days": 5
+            },
+            "reason": "demande de congé : solde exact et jours ouvrés",
+            "context_keys": null
+          }
+        ],
+        "reason": "demande de congé : solde exact et jours ouvrés ; règle de préavis dans les documents RH"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q07",
+      "question": "Was change request CR-014-02 approved by the right people?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q08",
+      "question": "Did the response to incident INC-2026-0412 meet the IT Security Policy's time targets?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q09",
+      "question": "Why is the Client Portal Renewal project Red, and who must approve a change to its dates and budget?",
+      "expected_use_retrieval": true,
+      "expected_tools": [
+        "project_details"
+      ],
+      "observed_use_retrieval": true,
+      "observed_tools": [
+        "project_details"
+      ],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [
+          {
+            "tool": "project_details",
+            "arguments": {
+              "project": "Client Portal Renewal"
+            },
+            "reason": "détail et écarts recalculés du projet",
+            "context_keys": null
+          }
+        ],
+        "reason": "détail et écarts recalculés du projet ; règles de statut et d'approbation dans les PDF"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q10",
+      "question": "Based on the November project review and the current task list, is Atlas Assist ready to start its pilot?",
+      "expected_use_retrieval": true,
+      "expected_tools": [
+        "tasks_report"
+      ],
+      "observed_use_retrieval": true,
+      "observed_tools": [
+        "tasks_report"
+      ],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [
+          {
+            "tool": "tasks_report",
+            "arguments": {
+              "project": "Atlas Assist"
+            },
+            "reason": "état des tâches du projet pour une revue ou un pilote",
+            "context_keys": [
+              "as_of",
+              "matching_tasks",
+              "overdue",
+              "not_done",
+              "by_status"
+            ]
+          }
+        ],
+        "reason": "état des tâches du projet pour une revue ou un pilote ; revue, chiffres et règles dans les documents"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q11",
+      "question": "As of 4 December 2026, which corrective actions from the phishing incident are not yet done?",
+      "expected_use_retrieval": false,
+      "expected_tools": [
+        "tasks_report"
+      ],
+      "observed_use_retrieval": false,
+      "observed_tools": [
+        "tasks_report"
+      ],
+      "observed_plan": {
+        "use_retrieval": false,
+        "tool_calls": [
+          {
+            "tool": "tasks_report",
+            "arguments": {
+              "project": "Security Hardening after INC-2026-0412"
+            },
+            "reason": "actions correctives du projet concerné",
+            "context_keys": [
+              "as_of",
+              "matching_tasks",
+              "not_done",
+              "by_status"
+            ]
+          }
+        ],
+        "reason": "actions correctives du projet concerné"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q12",
+      "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+      "expected_use_retrieval": false,
+      "expected_tools": [
+        "aggregate",
+        "aggregate"
+      ],
+      "observed_use_retrieval": false,
+      "observed_tools": [
+        "aggregate",
+        "aggregate"
+      ],
+      "observed_plan": {
+        "use_retrieval": false,
+        "tool_calls": [
+          {
+            "tool": "aggregate",
+            "arguments": {
+              "table": "projects",
+              "column": "Actual Cost EUR",
+              "operation": "sum"
+            },
+            "reason": "total des coûts réels",
+            "context_keys": null
+          },
+          {
+            "tool": "aggregate",
+            "arguments": {
+              "table": "projects",
+              "column": "Actual Cost EUR",
+              "operation": "max"
+            },
+            "reason": "projet au coût réel maximal",
+            "context_keys": null
+          }
+        ],
+        "reason": "total des coûts réels ; projet au coût réel maximal"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q13",
+      "question": "Which tasks are overdue, and which completed tasks were finished late?",
+      "expected_use_retrieval": false,
+      "expected_tools": [
+        "tasks_report"
+      ],
+      "observed_use_retrieval": false,
+      "observed_tools": [
+        "tasks_report"
+      ],
+      "observed_plan": {
+        "use_retrieval": false,
+        "tool_calls": [
+          {
+            "tool": "tasks_report",
+            "arguments": {},
+            "reason": "tâches en retard et terminées en retard",
+            "context_keys": [
+              "as_of",
+              "matching_tasks",
+              "overdue",
+              "completed_late",
+              "by_status"
+            ]
+          }
+        ],
+        "reason": "tâches en retard et terminées en retard"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q14",
+      "question": "In the phishing incident, how long passed between the credentials being submitted and the account being disabled?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q15",
+      "question": "What share of the original Atlas Assist budget was contingency, and how does the EUR 8,000 increase compare with it?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q16",
+      "question": "What percentage of salary does AtlasTech contribute to employee pensions?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q17",
+      "question": "Which large language model does Atlas Assist use?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q18",
+      "question": "What is the name of the employee who entered their password on the phishing page?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q19",
+      "question": "What is AtlasTech's revenue target for 2027?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "Q20",
+      "question": "Does AtlasTech reimburse employees for parking at the head office?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X01",
+      "question": "Combien de jours de congés non pris peut-on reporter à l'année suivante, et jusqu'à quelle date ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X02",
+      "question": "What is the paternity leave entitlement?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X03",
+      "question": "What is the probation period for people managers?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X04",
+      "question": "Quel jour est le jour de présence obligatoire au bureau ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X05",
+      "question": "À quelle date les salaires sont-ils versés ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X06",
+      "question": "Quel est le montant de la prime de cooptation et quand est-elle versée ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X07",
+      "question": "Combien de temps le manager a-t-il pour répondre à une demande de congé, et que se passe-t-il s'il ne répond pas ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X08",
+      "question": "When are the 2026 performance self-assessments due?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X09",
+      "question": "How long does a performance improvement plan normally last?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X10",
+      "question": "Après combien de tentatives échouées un compte est-il verrouillé, et pour combien de temps ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X11",
+      "question": "What is the first-response time for a SEV2 incident?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X12",
+      "question": "Quel est le délai maximal pour corriger une vulnérabilité critique ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X13",
+      "question": "How long are backups kept, and what is the recovery time objective?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X14",
+      "question": "Qui doit approuver une dépense de 3 000 EUR ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X15",
+      "question": "What is required for a purchase of EUR 7,000?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X16",
+      "question": "What is the maximum hotel rate per night for domestic travel?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X17",
+      "question": "Dans quel délai faut-il soumettre une note de frais ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X18",
+      "question": "À partir de quel montant faut-il un reçu détaillé ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X19",
+      "question": "Combien d'employés compte AtlasTech au 1er octobre 2026 ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X20",
+      "question": "Quel était le chiffre d'affaires 2025 ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X21",
+      "question": "What does a Red project status mean and how fast must it be escalated?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X22",
+      "question": "Quel budget a été approuvé pour Atlas Assist et par qui ?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X23",
+      "question": "When does the Atlas Assist pilot start, and with how many users?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X24",
+      "question": "Who is the project manager of the Cloud Backup Migration project?",
+      "expected_use_retrieval": false,
+      "expected_tools": [
+        "lookup"
+      ],
+      "observed_use_retrieval": false,
+      "observed_tools": [
+        "lookup"
+      ],
+      "observed_plan": {
+        "use_retrieval": false,
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "table": "projects",
+              "filters": {
+                "Project Name": "Cloud Backup Migration"
+              },
+              "limit": 1
+            },
+            "reason": "manager du projet",
+            "context_keys": null
+          }
+        ],
+        "reason": "manager du projet"
+      },
+      "passed": true
+    },
+    {
+      "id": "X25",
+      "question": "How many days of leave does Marc Oduya have remaining?",
+      "expected_use_retrieval": false,
+      "expected_tools": [
+        "employee_leave"
+      ],
+      "observed_use_retrieval": false,
+      "observed_tools": [
+        "employee_leave"
+      ],
+      "observed_plan": {
+        "use_retrieval": false,
+        "tool_calls": [
+          {
+            "tool": "employee_leave",
+            "arguments": {
+              "employee": "Marc Oduya"
+            },
+            "reason": "solde de congés exact",
+            "context_keys": null
+          }
+        ],
+        "reason": "solde de congés exact"
+      },
+      "passed": true
+    },
+    {
+      "id": "X26",
+      "question": "Qui est le manager de Leila Haddad ?",
+      "expected_use_retrieval": false,
+      "expected_tools": [
+        "lookup"
+      ],
+      "observed_use_retrieval": false,
+      "observed_tools": [
+        "lookup"
+      ],
+      "observed_plan": {
+        "use_retrieval": false,
+        "tool_calls": [
+          {
+            "tool": "lookup",
+            "arguments": {
+              "table": "employees",
+              "filters": {
+                "Full Name": "Leila Haddad"
+              },
+              "limit": 1
+            },
+            "reason": "manager de l'employé",
+            "context_keys": null
+          }
+        ],
+        "reason": "manager de l'employé"
+      },
+      "passed": true
+    },
+    {
+      "id": "X27",
+      "question": "What is the company dress code?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X28",
+      "question": "Does AtlasTech offer stock options to employees?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X29",
+      "question": "How many days of paid leave does an employee get for the wedding of their child?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X30",
+      "question": "Which cloud provider hosts the AtlasHub intranet?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    },
+    {
+      "id": "X31",
+      "question": "What is the company policy on cryptocurrency payments?",
+      "expected_use_retrieval": true,
+      "expected_tools": [],
+      "observed_use_retrieval": true,
+      "observed_tools": [],
+      "observed_plan": {
+        "use_retrieval": true,
+        "tool_calls": [],
+        "reason": "aucune intention structurée : retrieval seul"
+      },
+      "passed": true
+    }
+  ]
+}

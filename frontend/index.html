@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AtlasTech · Assistant interne</title>
+  <link rel="stylesheet" href="/app/styles.css">
+</head>
+<body>
+  <!-- Écran de connexion : la clé API est vérifiée par GET /auth/me. -->
+  <section id="login-view" class="login-view" aria-labelledby="login-title">
+    <form id="login-form" class="login-card" autocomplete="off">
+      <div class="brand-mark" aria-hidden="true">A</div>
+      <h1 id="login-title">Assistant interne AtlasTech</h1>
+      <p class="muted">Connectez-vous avec votre clé API personnelle. Vos droits (rôle et catégories) sont appliqués à chaque réponse.</p>
+      <label for="api-key-input">Clé API</label>
+      <div class="key-row">
+        <input id="api-key-input" name="api-key" type="password" placeholder="atk_..." spellcheck="false"
+               autocomplete="off" required>
+        <button type="button" id="toggle-key" class="ghost small" aria-label="Afficher ou masquer la clé">Afficher</button>
+      </div>
+      <label class="checkbox-row">
+        <input id="remember-key" type="checkbox">
+        <span>Mémoriser la clé sur cet appareil</span>
+      </label>
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+      <button type="submit" id="login-submit" class="primary wide">Se connecter</button>
+      <details class="login-help">
+        <summary>Comment obtenir une clé ?</summary>
+        <p>Un administrateur la crée en local :</p>
+        <pre><code>python -m scripts.manage_users create alice --role hr</code></pre>
+        <p>La clé n'est affichée qu'une seule fois, à la création ou à la rotation.</p>
+      </details>
+    </form>
+  </section>
+
+  <!-- Application : conversations, chat, citations. -->
+  <div id="app-view" class="app-view" hidden>
+    <div id="sidebar-overlay" class="sidebar-overlay" hidden></div>
+    <aside id="sidebar" class="sidebar" aria-label="Conversations">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <span class="brand-dot" aria-hidden="true">A</span>
+          <span>AtlasTech</span>
+        </div>
+        <button id="new-conversation" class="primary small" type="button">+ Nouvelle conversation</button>
+      </div>
+      <nav id="conversation-list" class="conversation-list" aria-label="Historique des conversations"></nav>
+      <div class="sidebar-footer">
+        <div class="user-box">
+          <div class="user-name" id="user-name"></div>
+          <div class="user-role" id="user-role"></div>
+          <div class="user-categories" id="user-categories"></div>
+        </div>
+        <button id="logout-button" class="ghost small" type="button">Se déconnecter</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="toggle-sidebar" class="ghost icon-button" type="button" aria-label="Ouvrir le menu">☰</button>
+        <div class="topbar-title">
+          <h2 id="conversation-title">Nouvelle conversation</h2>
+          <span class="muted small">Les questions de suivi utilisent le contexte de cette conversation.</span>
+        </div>
+        <div class="topbar-actions">
+          <label for="category-select" class="sr-only">Catégorie de documents</label>
+          <select id="category-select" title="Limiter la recherche à une catégorie autorisée"></select>
+          <button id="rename-conversation" class="ghost small" type="button" title="Renommer la conversation">Renommer</button>
+          <button id="delete-conversation" class="ghost small danger" type="button" title="Supprimer la conversation">Supprimer</button>
+        </div>
+      </header>
+
+      <section id="messages" class="messages" aria-live="polite"></section>
+
+      <footer class="composer-area">
+        <div id="chat-error" class="chat-error" role="alert" hidden></div>
+        <form id="composer-form" class="composer">
+          <label for="question-input" class="sr-only">Votre question</label>
+          <textarea id="question-input" rows="1" maxlength="1000"
+                    placeholder="Posez une question sur les documents de l'entreprise…"></textarea>
+          <button type="submit" id="send-button" class="primary">Envoyer</button>
+        </form>
+        <div class="composer-hint">
+          <span id="composer-hint-text">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne · 1 à 5 minutes par réponse sur CPU.</span>
+          <span id="char-count">0 / 1000</span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/app/app.js" defer></script>
+</body>
+</html>

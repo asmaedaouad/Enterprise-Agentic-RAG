@@ -6,8 +6,10 @@ On fusionne les rangs, pas les scores : cosinus et BM25 n'ont pas la même éche
 
 Le champ `score` de chaque résultat reste la similarité cosinus (0 à 1) : c'est lui qui servira au seuil
 « je ne sais pas ». `rrf` est le score de fusion (ne sert qu'au classement)."""
+from collections.abc import Iterable
+
 from src.ingestion.embeddings import Embedder, get_embedder
-from src.ingestion.indexing import VectorStore
+from src.ingestion.indexing import VectorStore, effective_categories
 from src.retrieval.bm25 import Bm25Index
 
 POOL = 20          # candidats pris dans chaque méthode avant fusion
@@ -23,15 +25,29 @@ def rrf_fuse(*rankings: list[str], rrf_k: int = RRF_K) -> dict[str, float]:
     return fused
 
 
-def _where(category: str | None, document_id: str | None) -> dict | None:
+def _where(category: str | None, document_id: str | None,
+           allowed: frozenset[str] | None = None) -> dict | None:
+    if allowed is not None:
+        filters = [{"category": {"$in": sorted(allowed)}}]
+        if document_id:
+            filters.append({"document_id": document_id})
+        return filters[0] if len(filters) == 1 else {"$and": filters}
     filters = [{key: value} for key, value in (("category", category), ("document_id", document_id)) if value]
     return None if not filters else filters[0] if len(filters) == 1 else {"$and": filters}
 
 
 def hybrid_search(store: VectorStore, question: str, embedder: Embedder | None = None, k: int = 5,
                   category: str | None = None, document_id: str | None = None,
+                  categories: Iterable[str] | None = None,
                   pool: int = POOL, rrf_k: int = RRF_K) -> list[dict]:
-    """Les k meilleurs segments (dense + BM25 fusionnés), même format que VectorStore.search."""
+    """Les k meilleurs segments (dense + BM25 fusionnés), même format que VectorStore.search.
+
+    `categories` restreint les DEUX moitiés (Chroma et BM25) aux catégories autorisées :
+    filtrer seulement la recherche dense laisserait BM25 remonter un passage interdit.
+    """
+    allowed = effective_categories(category, categories)
+    if allowed is not None and not allowed:
+        return []
     collection = store.collection
     total = collection.count()
     if total == 0:
@@ -42,7 +58,7 @@ def hybrid_search(store: VectorStore, question: str, embedder: Embedder | None =
 
     # 1. recherche par le sens
     dense = collection.query(query_embeddings=[query_vector], n_results=max(1, min(pool, total)),
-                             where=_where(category, document_id),
+                             where=_where(None if allowed is not None else category, document_id, allowed),
                              include=["documents", "metadatas", "distances"])
     known = {id_: {"text": text, "meta": meta, "score": round(1 - dist, 4)}
              for id_, text, meta, dist in zip(dense["ids"][0], dense["documents"][0], dense["metadatas"][0],
@@ -53,10 +69,11 @@ def hybrid_search(store: VectorStore, question: str, embedder: Embedder | None =
     corpus = collection.get(include=["documents", "metadatas"])
     ids, texts, metas = corpus["ids"], corpus["documents"], corpus["metadatas"]
     index = Bm25Index([f"{m.get('title', '')} {m.get('section', '')} {t}" for t, m in zip(texts, metas)])
-    allowed = {i for i, m in enumerate(metas)
-               if (not category or m.get("category") == category)
-               and (not document_id or m.get("document_id") == document_id)}
-    bm25 = index.search(question, k=pool, allowed=allowed)
+    allowed_indices = {i for i, m in enumerate(metas)
+                       if (allowed is None or m.get("category") in allowed)
+                       and (allowed is not None or not category or m.get("category") == category)
+                       and (not document_id or m.get("document_id") == document_id)}
+    bm25 = index.search(question, k=pool, allowed=allowed_indices)
     bm25_ranking = [ids[i] for i, _ in bm25]
     bm25_scores = {ids[i]: score for i, score in bm25}
     for i, _ in bm25:                                          # candidats BM25 que le dense n'a pas remontés

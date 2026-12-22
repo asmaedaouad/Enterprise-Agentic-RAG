@@ -21,6 +21,10 @@ python -m scripts.eval_retrieval --set extra            # recherche seule : quel
 python -m scripts.eval_retrieval --set all --compare    # dense contre hybride sur les 51 questions
 python -m scripts.eval_generation --set extra --ids X01,X15      # génération : 1 à 5 minutes par question sur processeur
 python -m scripts.eval_generation --set all                      # les 51 questions : plusieurs heures, à laisser tourner
+python -m scripts.eval_essential                                # évaluation essentielle : Recall@5, MRR@5, RAGAS, citations, abstention, temps
+python -m scripts.eval_essential --skip-ragas                   # même chose sans le juge RAGAS (plus rapide)
 ```
+
+État au 22 décembre 2026 : `scripts/eval_essential.py` est prêt, mais aucun rapport `essential_eval_*.json` n'a encore été produit.
 
 Les résultats de la génération sont enregistrés dans `data/evaluation/results/` avec le nom du jeu, du modèle et de `k`.

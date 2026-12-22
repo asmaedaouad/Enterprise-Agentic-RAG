@@ -1,0 +1,227 @@
+{
+  "meta": {
+    "created_at": "2026-12-22T06:16:29+0000",
+    "phase": "phase5a_auth_acl",
+    "git_commit": "4abbc38d5bc63940502967fa6126e43d09edecc9",
+    "git_branch": "feature/enterprise-rag-development",
+    "python": "3.11.18",
+    "llm_used": false,
+    "config": {
+      "mode": "deterministic_offline_audit",
+      "dataset": "temporary crafted chunks + three workbooks",
+      "roles": [
+        "admin",
+        "hr",
+        "finance",
+        "it",
+        "employee"
+      ],
+      "categories": [
+        "HR",
+        "IT",
+        "Finance",
+        "Projects",
+        "General"
+      ]
+    }
+  },
+  "summary": {
+    "checks_total": 17,
+    "passed": 17,
+    "failed": 0,
+    "ok": true
+  },
+  "checks": [
+    {
+      "id": "key_hash_no_plaintext",
+      "description": "La clé n'apparaît pas dans son haché et le haché est PBKDF2",
+      "passed": true,
+      "details": {
+        "key_prefix": "atk_3kXUDY82",
+        "hash_algorithm": "pbkdf2_sha256",
+        "iterations": 200000
+      }
+    },
+    {
+      "id": "key_verify",
+      "description": "La bonne clé est acceptée, une autre ou un haché malformé est refusé",
+      "passed": true,
+      "details": {
+        "correct": true
+      }
+    },
+    {
+      "id": "role_matrix",
+      "description": "Chaque rôle donne exactement les catégories attendues",
+      "passed": true,
+      "details": {
+        "observed": {
+          "admin": [
+            "Finance",
+            "General",
+            "HR",
+            "IT",
+            "Projects"
+          ],
+          "hr": [
+            "General",
+            "HR"
+          ],
+          "finance": [
+            "Finance",
+            "General",
+            "Projects"
+          ],
+          "it": [
+            "General",
+            "IT"
+          ],
+          "employee": [
+            "General"
+          ]
+        }
+      }
+    },
+    {
+      "id": "unknown_role_or_category",
+      "description": "Un rôle ou une catégorie inconnue est refusé",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "id": "dense_acl_filter",
+      "description": "Retrieval dense : seules les catégories autorisées sont renvoyées",
+      "passed": true,
+      "details": {
+        "categories": [
+          "General",
+          "HR"
+        ]
+      }
+    },
+    {
+      "id": "dense_no_bypass",
+      "description": "Retrieval dense : category=IT ne contourne pas une ACL limitée à HR",
+      "passed": true,
+      "details": {
+        "results": 0
+      }
+    },
+    {
+      "id": "hybrid_acl_filter",
+      "description": "Retrieval hybrid : seules les catégories autorisées sont renvoyées",
+      "passed": true,
+      "details": {
+        "categories": [
+          "General",
+          "HR"
+        ]
+      }
+    },
+    {
+      "id": "hybrid_no_bypass",
+      "description": "Retrieval hybrid : category=IT ne contourne pas une ACL limitée à HR",
+      "passed": true,
+      "details": {
+        "results": 0
+      }
+    },
+    {
+      "id": "empty_acl_no_results",
+      "description": "Une ACL vide ne renvoie aucun passage (dense et hybride)",
+      "passed": true,
+      "details": {
+        "dense": 0,
+        "hybrid": 0
+      }
+    },
+    {
+      "id": "tool_loader_acl",
+      "description": "Le chargement de l'outil Excel ne lit que les classeurs autorisés",
+      "passed": true,
+      "details": {
+        "hr": [
+          "employees"
+        ],
+        "finance": [
+          "projects",
+          "tasks"
+        ],
+        "it_loaded": false
+      }
+    },
+    {
+      "id": "forbidden_tool_fallback",
+      "description": "Un appel d'outil interdit est refusé (tool_forbidden) et le repli retrieval est filtré",
+      "passed": true,
+      "details": {
+        "warnings": [
+          "tool_forbidden"
+        ],
+        "tools_used": [],
+        "retrieval_categories": [
+          "IT"
+        ]
+      }
+    },
+    {
+      "id": "api_missing_key_401",
+      "description": "POST /ask sans X-API-Key renvoie 401 structuré avec request_id",
+      "passed": true,
+      "details": {
+        "status": 401,
+        "code": "missing_api_key"
+      }
+    },
+    {
+      "id": "api_invalid_key_401",
+      "description": "POST /ask avec une clé inconnue renvoie 401 invalid_api_key",
+      "passed": true,
+      "details": {
+        "status": 401,
+        "code": "invalid_api_key"
+      }
+    },
+    {
+      "id": "api_forbidden_category_403",
+      "description": "Un utilisateur HR qui demande category=IT reçoit 403 forbidden_category",
+      "passed": true,
+      "details": {
+        "status": 403,
+        "code": "forbidden_category",
+        "agent_called": false
+      }
+    },
+    {
+      "id": "api_authorized_ask",
+      "description": "POST /ask autorisé renvoie 200 et transmet les catégories du principal à l'agent",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "allowed_categories": [
+          "General",
+          "HR"
+        ]
+      }
+    },
+    {
+      "id": "api_documents_filtered",
+      "description": "GET /documents ne montre à un employé que les documents General",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "document_ids": [
+          "gen-1"
+        ]
+      }
+    },
+    {
+      "id": "api_documents_category_403",
+      "description": "GET /documents?category=HR pour un employé reçoit 403 forbidden_category",
+      "passed": true,
+      "details": {
+        "status": 403
+      }
+    }
+  ]
+}

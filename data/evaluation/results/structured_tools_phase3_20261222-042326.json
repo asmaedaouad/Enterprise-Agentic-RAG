@@ -1,0 +1,354 @@
+{
+  "meta": {
+    "created_at": "2026-12-22T04:23:26+0000",
+    "phase": "phase3_structured_tools",
+    "git_commit": "4abbc38d5bc63940502967fa6126e43d09edecc9",
+    "git_branch": "feature/enterprise-rag-development",
+    "python": "3.11.18",
+    "pandas": "3.1.2",
+    "llm_used": false,
+    "read_only": true,
+    "config": {
+      "tool": "StructuredDataTool.from_directory",
+      "sources_directory": "data/structured_data",
+      "evaluated_ids": [
+        "Q06",
+        "Q09",
+        "Q11",
+        "Q12",
+        "Q13",
+        "X24",
+        "X25",
+        "X26"
+      ]
+    },
+    "datasets_sha256": {
+      "base": "81d3f3729be1d1f7ecab24193259227616d4c941673989f9e5f57faebdfe83be",
+      "extra": "106e4f570bbfd795ece554205223c91ec5b4e6bf1202c0c74b6c40a065ab697c"
+    },
+    "sources_sha256": {
+      "employees.xlsx": "84e33c203204749d9a58c4b43f3f0c195d2e79e67b3edd3b0024b5f63d88199e",
+      "projects.xlsx": "24b6d8dbe027ea62f620402730f2029b8a132e091bbfe8953b741af78e6ff199",
+      "tasks.xlsx": "3ce86dc37fbf7b2e3ace1ab2579cb73f0ee7e7cf40c80ff899ed94af62fff2c5"
+    }
+  },
+  "summary": {
+    "checks_total": 10,
+    "passed": 10,
+    "failed": 0,
+    "ok": true
+  },
+  "checks": [
+    {
+      "id": "Q06",
+      "category": "multi_document",
+      "question": "If Ravi Patel submits a request on 4 December 2026 for 5 consecutive days of leave starting 14 December 2026, does he have enough balance and does he meet the notice period?",
+      "expected_answer": "He has enough balance (15 days remaining) but does not meet the notice period. Requests for more than 2 consecutive days need at least 10 working days' notice, and there are only about 5 working days between 4 and 14 December.",
+      "description": "Solde de Ravi Patel et jours ouvrés entre le 4 et le 14 décembre 2026",
+      "expected": {
+        "remaining_days": 15,
+        "remaining_after_request_days": 10,
+        "has_enough_balance": true,
+        "working_days": 5
+      },
+      "observed": {
+        "remaining_days": 15,
+        "remaining_after_request_days": 10,
+        "has_enough_balance": true,
+        "working_days": 5
+      },
+      "passed": true
+    },
+    {
+      "id": "Q09",
+      "category": "multi_document",
+      "question": "Why is the Client Portal Renewal project Red, and who must approve a change to its dates and budget?",
+      "expected_answer": "Its forecast end (9 April 2027) is 42 days after the baseline end (26 February 2027), about 11.6% of the baseline duration, which is above the 10% Red threshold. Forecast cost is about 6.9% over budget. Because the budget increase is above 5% and the slip is above 2 weeks, the Steering Committee must approve, and Finance must confirm funds. Red status also requires escalation within 2 working days.",
+      "description": "Client Portal Renewal : retard de planning et écart de budget recalculés",
+      "expected": {
+        "baseline_end": "2027-02-26",
+        "forecast_end": "2027-04-09",
+        "schedule_slip_days": 42,
+        "schedule_variance_pct": 11.634,
+        "budget_variance_pct": 6.875
+      },
+      "observed": {
+        "baseline_end": "2027-02-26",
+        "forecast_end": "2027-04-09",
+        "schedule_slip_days": 42,
+        "schedule_variance_pct": 11.634,
+        "budget_variance_pct": 6.875
+      },
+      "passed": true
+    },
+    {
+      "id": "Q11",
+      "category": "extraction_analysis",
+      "question": "As of 4 December 2026, which corrective actions from the phishing incident are not yet done?",
+      "expected_answer": "IA-03 (unusual sign-in alert, In Progress), IA-04 (security keys for Finance, In Progress), IA-05 (phishing training, Not Started) and IA-07 (look-alike domain filtering, Not Started). IA-01, IA-02 and IA-06 are Done. The 25 November minutes show an older status and should not override the task list.",
+      "description": "Actions correctives de l'incident de phishing non terminées au 4 décembre 2026",
+      "expected": {
+        "matching_tasks": 7,
+        "not_done": [
+          [
+            "TSK-036",
+            "In Progress"
+          ],
+          [
+            "TSK-037",
+            "In Progress"
+          ],
+          [
+            "TSK-038",
+            "Not Started"
+          ],
+          [
+            "TSK-040",
+            "Not Started"
+          ]
+        ],
+        "by_status": {
+          "Done": 3,
+          "In Progress": 2,
+          "Not Started": 2
+        }
+      },
+      "observed": {
+        "matching_tasks": 7,
+        "not_done": [
+          [
+            "TSK-036",
+            "In Progress"
+          ],
+          [
+            "TSK-037",
+            "In Progress"
+          ],
+          [
+            "TSK-038",
+            "Not Started"
+          ],
+          [
+            "TSK-040",
+            "Not Started"
+          ]
+        ],
+        "by_status": {
+          "Done": 3,
+          "In Progress": 2,
+          "Not Started": 2
+        }
+      },
+      "passed": true
+    },
+    {
+      "id": "Q12",
+      "category": "extraction_analysis",
+      "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+      "expected_answer": "EUR 561,500 in total (booked to 30 November 2026). Client Portal Renewal has spent the most, at EUR 251,000.",
+      "description": "Total des coûts réels des projets",
+      "expected": {
+        "value": 561500,
+        "matching_rows": 8,
+        "used_rows": 8
+      },
+      "observed": {
+        "value": 561500,
+        "matching_rows": 8,
+        "used_rows": 8
+      },
+      "passed": true
+    },
+    {
+      "id": "Q12",
+      "category": "extraction_analysis",
+      "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+      "expected_answer": "EUR 561,500 in total (booked to 30 November 2026). Client Portal Renewal has spent the most, at EUR 251,000.",
+      "description": "Projet ayant dépensé le plus (coût réel maximal)",
+      "expected": {
+        "value": 251000,
+        "projects": [
+          "Client Portal Renewal"
+        ]
+      },
+      "observed": {
+        "value": 251000,
+        "projects": [
+          "Client Portal Renewal"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "Q13",
+      "category": "extraction_analysis",
+      "question": "Which tasks are overdue, and which completed tasks were finished late?",
+      "expected_answer": "Overdue: TSK-014 (Draft welcome and security briefing content). Completed late: TSK-003 (Approve portal user experience design), TSK-004 (Build customer account module), TSK-020 (Prepare document inventory with owners and versions), TSK-025 (Build search prototype).",
+      "description": "Tâches en retard au 4 décembre 2026",
+      "expected": [
+        "TSK-014"
+      ],
+      "observed": [
+        "TSK-014"
+      ],
+      "passed": true
+    },
+    {
+      "id": "Q13",
+      "category": "extraction_analysis",
+      "question": "Which tasks are overdue, and which completed tasks were finished late?",
+      "expected_answer": "Overdue: TSK-014 (Draft welcome and security briefing content). Completed late: TSK-003 (Approve portal user experience design), TSK-004 (Build customer account module), TSK-020 (Prepare document inventory with owners and versions), TSK-025 (Build search prototype).",
+      "description": "Tâches terminées en retard",
+      "expected": [
+        "TSK-003",
+        "TSK-004",
+        "TSK-020",
+        "TSK-025"
+      ],
+      "observed": [
+        "TSK-003",
+        "TSK-004",
+        "TSK-020",
+        "TSK-025"
+      ],
+      "passed": true
+    },
+    {
+      "id": "X24",
+      "category": "simple",
+      "question": "Who is the project manager of the Cloud Backup Migration project?",
+      "expected_answer": "Clara Nguyen.",
+      "description": "Manager du projet Cloud Backup Migration",
+      "expected": "Clara Nguyen",
+      "observed": "Clara Nguyen",
+      "passed": true
+    },
+    {
+      "id": "X25",
+      "category": "simple",
+      "question": "How many days of leave does Marc Oduya have remaining?",
+      "expected_answer": "11 days (annual entitlement 26 days, plus 2 carried over, minus 17 taken).",
+      "description": "Solde de congés restant de Marc Oduya",
+      "expected": {
+        "entitlement_days": 26,
+        "carried_over_days": 2,
+        "taken_days": 17,
+        "remaining_days": 11,
+        "reconciles": true
+      },
+      "observed": {
+        "entitlement_days": 26,
+        "carried_over_days": 2,
+        "taken_days": 17,
+        "remaining_days": 11,
+        "reconciles": true
+      },
+      "passed": true
+    },
+    {
+      "id": "X26",
+      "category": "simple",
+      "question": "Qui est le manager de Leila Haddad ?",
+      "expected_answer": "Nadia Verlaine, the CEO.",
+      "description": "Manager de Leila Haddad",
+      "expected": "Nadia Verlaine",
+      "observed": "Nadia Verlaine",
+      "passed": true
+    }
+  ],
+  "evaluated_questions": {
+    "Q06": {
+      "id": "Q06",
+      "category": "multi_document",
+      "question": "If Ravi Patel submits a request on 4 December 2026 for 5 consecutive days of leave starting 14 December 2026, does he have enough balance and does he meet the notice period?",
+      "expected_answer": "He has enough balance (15 days remaining) but does not meet the notice period. Requests for more than 2 consecutive days need at least 10 working days' notice, and there are only about 5 working days between 4 and 14 December.",
+      "source_documents": [
+        "employees.xlsx",
+        "02_Employee_Handbook.pdf",
+        "03_HR_Procedures.pdf"
+      ],
+      "answerable": true
+    },
+    "Q09": {
+      "id": "Q09",
+      "category": "multi_document",
+      "question": "Why is the Client Portal Renewal project Red, and who must approve a change to its dates and budget?",
+      "expected_answer": "Its forecast end (9 April 2027) is 42 days after the baseline end (26 February 2027), about 11.6% of the baseline duration, which is above the 10% Red threshold. Forecast cost is about 6.9% over budget. Because the budget increase is above 5% and the slip is above 2 weeks, the Steering Committee must approve, and Finance must confirm funds. Red status also requires escalation within 2 working days.",
+      "source_documents": [
+        "projects.xlsx",
+        "06_Project_Management_Guide.pdf"
+      ],
+      "answerable": true
+    },
+    "Q11": {
+      "id": "Q11",
+      "category": "extraction_analysis",
+      "question": "As of 4 December 2026, which corrective actions from the phishing incident are not yet done?",
+      "expected_answer": "IA-03 (unusual sign-in alert, In Progress), IA-04 (security keys for Finance, In Progress), IA-05 (phishing training, Not Started) and IA-07 (look-alike domain filtering, Not Started). IA-01, IA-02 and IA-06 are Done. The 25 November minutes show an older status and should not override the task list.",
+      "source_documents": [
+        "tasks.xlsx",
+        "Meeting_03_IT_Incident.pdf"
+      ],
+      "answerable": true
+    },
+    "Q12": {
+      "id": "Q12",
+      "category": "extraction_analysis",
+      "question": "What is the total actual cost across the listed projects, and which project has spent the most?",
+      "expected_answer": "EUR 561,500 in total (booked to 30 November 2026). Client Portal Renewal has spent the most, at EUR 251,000.",
+      "source_documents": [
+        "projects.xlsx"
+      ],
+      "answerable": true
+    },
+    "Q13": {
+      "id": "Q13",
+      "category": "extraction_analysis",
+      "question": "Which tasks are overdue, and which completed tasks were finished late?",
+      "expected_answer": "Overdue: TSK-014 (Draft welcome and security briefing content). Completed late: TSK-003 (Approve portal user experience design), TSK-004 (Build customer account module), TSK-020 (Prepare document inventory with owners and versions), TSK-025 (Build search prototype).",
+      "source_documents": [
+        "tasks.xlsx"
+      ],
+      "answerable": true
+    },
+    "X24": {
+      "id": "X24",
+      "category": "simple",
+      "question": "Who is the project manager of the Cloud Backup Migration project?",
+      "expected_answer": "Clara Nguyen.",
+      "source_documents": [
+        "projects.xlsx"
+      ],
+      "answerable": true,
+      "evidence": [
+        "re:Project Name: Cloud Backup Migration;[^\\n]*Project Manager Name: Clara Nguyen;"
+      ]
+    },
+    "X25": {
+      "id": "X25",
+      "category": "simple",
+      "question": "How many days of leave does Marc Oduya have remaining?",
+      "expected_answer": "11 days (annual entitlement 26 days, plus 2 carried over, minus 17 taken).",
+      "source_documents": [
+        "employees.xlsx"
+      ],
+      "answerable": true,
+      "evidence": [
+        "re:Full Name: Marc Oduya;[^\\n]*Leave Remaining: 11\\b"
+      ]
+    },
+    "X26": {
+      "id": "X26",
+      "category": "simple",
+      "question": "Qui est le manager de Leila Haddad ?",
+      "expected_answer": "Nadia Verlaine, the CEO.",
+      "source_documents": [
+        "employees.xlsx"
+      ],
+      "answerable": true,
+      "evidence": [
+        "re:Full Name: Leila Haddad;[^\\n]*Manager Name: Nadia Verlaine;"
+      ]
+    }
+  }
+}
